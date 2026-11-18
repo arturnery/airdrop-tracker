@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, CalendarClock, ExternalLink, Megaphone, Send, ShieldAlert } from "lucide-react";
+import { ArrowRight, CalendarClock, ExternalLink, Megaphone, Send, ShieldAlert, Webhook } from "lucide-react";
 
 import { CompartilharAvisoX } from "@/components/compartilhar-aviso-x";
 import { AvisoComIA, NovoAviso } from "@/components/forms/aviso";
@@ -51,6 +51,18 @@ export function AvisosView({
           ) : null
         }
       />
+      {/* Lembrete só para quem administra, até o canal existir no servidor. */}
+      {ehAdmin && !discordConfigurado ? (
+        <div role="status" className="border-caution/40 bg-caution/10 mb-6 flex gap-3 rounded-lg border px-4 py-3 text-sm">
+          <Webhook className="text-caution mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>
+            <strong className="font-medium">Configuração pendente (só você vê este aviso):</strong> os avisos ainda não saem no
+            Discord. No canal de avisos, abra Configurações, Integrações, Webhooks, Novo webhook, copie a URL e guarde como{" "}
+            <code className="font-mono text-xs">DISCORD_WEBHOOK_AVISOS</code> na Vercel. Este aviso some sozinho quando o canal
+            estiver configurado e o site for publicado de novo.
+          </p>
+        </div>
+      ) : null}
       {!primeiro ? (
         <EmptyState
           title="Nenhum aviso ainda."
