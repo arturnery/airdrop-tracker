@@ -96,9 +96,12 @@ type Acoes = {
   reabrirSinal: Acao<[string]>;
   reenviarSinalDiscord: Acao<[string]>;
   reenviarAvisoDiscord: Acao<[string]>;
+  avaliarRascunho: Acao<[unknown]>;
+  adicionarRegraEstilo: Acao<[unknown]>;
+  excluirRegraEstilo: Acao<[string]>;
   entrarNaOperacao: Acao<[unknown]>;
   sairDaOperacao: Acao<[string]>;
-  publicarAviso: Acao<[unknown]>;
+  publicarAviso: Acao<[unknown, string?]>;
   atualizarAviso: Acao<[string, unknown]>;
   excluirAviso: Acao<[string]>;
 };
@@ -271,6 +274,9 @@ export function DataProvider({
       atualizarAviso: envolver(Avisos.atualizarAviso),
       excluirAviso: envolver(Avisos.excluirAviso),
       reenviarAvisoDiscord: envolver(Avisos.reenviarAvisoDiscord),
+      avaliarRascunho: envolver(Avisos.avaliarRascunho),
+      adicionarRegraEstilo: envolver(Avisos.adicionarRegraEstilo),
+      excluirRegraEstilo: envolver(Avisos.excluirRegraEstilo),
     }),
     [envolver, alternarTarefa],
   );

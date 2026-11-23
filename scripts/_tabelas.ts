@@ -42,6 +42,8 @@ export const TABELAS = [
   "sinais_trade",
   "entradas_trade",
   "avisos",
+  "rascunhos_aviso",
+  "regras_estilo_aviso",
   "ia_saude",
   "configuracoes",
 ] as const;

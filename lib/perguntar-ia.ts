@@ -51,7 +51,8 @@ class FalhaDaIA extends Error {
 export type Parte =
   | { type: "text"; text: string }
   | { type: "image_url"; image_url: { url: string } };
-export type Mensagens = { role: "system" | "user"; content: string | Parte[] }[];
+/** `assistant` só nos exemplos de resposta (os avisos aprovados, em `lib/interpretar-aviso`). */
+export type Mensagens = { role: "system" | "user" | "assistant"; content: string | Parte[] }[];
 
 /**
  * Um modelo num provedor. Cada um com endereço e chave próprios, porque o

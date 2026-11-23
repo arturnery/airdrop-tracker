@@ -6,10 +6,12 @@ import { ArrowRight, CalendarClock, ExternalLink, Megaphone, Send, ShieldAlert, 
 import { CompartilharAvisoX } from "@/components/compartilhar-aviso-x";
 import { AvisoComIA, NovoAviso } from "@/components/forms/aviso";
 import { BotaoLixeira, ConfirmarExclusao } from "@/components/forms/confirmar-exclusao";
+import { GuiaEstiloAviso } from "@/components/forms/guia-estilo-aviso";
 import { IconeX } from "@/components/icones-marca";
 import { useDados } from "@/components/data-provider";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import type { Aviso } from "@/db/queries/avisos";
+import type { RegraEstilo } from "@/db/queries/estilo-avisos";
 import { postAnuncioDoAviso } from "@/lib/compartilhar-x";
 import { daysBetween, formatDateShort } from "@/lib/dates";
 import { formatarQuando } from "@/lib/lives";
@@ -29,11 +31,14 @@ export function AvisosView({
   avisos,
   ehAdmin,
   discordConfigurado = false,
+  guiaDaIA,
 }: {
   avisos: Aviso[];
   ehAdmin: boolean;
   /** Se há canal do Discord para os avisos: sem ele, o card não cobra envio. */
   discordConfigurado?: boolean;
+  /** Só para quem administra: as regras e o tanto de exemplo que a IA dos avisos tem. */
+  guiaDaIA?: { regras: RegraEstilo[]; avisosDaIA: number };
 }) {
   const [primeiro, ...anteriores] = avisos;
   return (
@@ -45,6 +50,7 @@ export function AvisosView({
         actions={
           ehAdmin ? (
             <>
+              {guiaDaIA ? <GuiaEstiloAviso regras={guiaDaIA.regras} avisosDaIA={guiaDaIA.avisosDaIA} /> : null}
               <AvisoComIA />
               <NovoAviso />
             </>

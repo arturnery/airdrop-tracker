@@ -1,11 +1,12 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { MAX_REGRAS, memoriaDaIADeAvisos } from "@/db/queries/estilo-avisos";
 import { reservarUsoDaIA } from "@/db/queries/uso-ia";
 import { registrarTentativa } from "@/db/queries/saude-ia";
 import { alvosDa } from "@/lib/alvos-ia";
@@ -27,7 +28,11 @@ import { ErroDeRegra, executar, falha, sucesso, type ResultadoAcao } from "./_co
 
 const ROTAS: { caminho: string; tipo: "page" | "layout" }[] = [{ caminho: "/avisos", tipo: "page" }];
 
-export async function publicarAviso(entrada: unknown): Promise<ResultadoAcao> {
+/**
+ * `rascunhoId`, quando o aviso veio da IA, liga o rascunho ao aviso: é o par
+ * (anúncio, aviso revisado) que vira exemplo nos próximos pedidos.
+ */
+export async function publicarAviso(entrada: unknown, rascunhoId?: string): Promise<ResultadoAcao> {
   return executar(avisoSchema, entrada, async (dados, userId) => {
     await exigirAdministrador(userId);
     const [criado] = await db
@@ -41,7 +46,18 @@ export async function publicarAviso(entrada: unknown): Promise<ResultadoAcao> {
      * aparece no card para quem administra, com o botão de reenviar, em vez
      * de ser presumido que saiu. Editar depois não reenvia.
      */
-    if (criado) await avisarNoDiscord(criado.id, { ...dados, publicadoEm: criado.publicadoEm.toISOString() });
+    if (!criado) return;
+
+    if (rascunhoId && z.uuid().safeParse(rascunhoId).success) {
+      // Só o primeiro aviso de um rascunho conta: publicar duas vezes do
+      // mesmo rascunho não pode trocar o exemplo pelo segundo.
+      await db
+        .update(schema.rascunhosAviso)
+        .set({ avisoId: criado.id })
+        .where(and(eq(schema.rascunhosAviso.id, rascunhoId), isNull(schema.rascunhosAviso.avisoId)));
+    }
+
+    await avisarNoDiscord(criado.id, { ...dados, publicadoEm: criado.publicadoEm.toISOString() });
   }, ROTAS);
 }
 
@@ -131,7 +147,9 @@ const MENSAGEM: Record<Motivo, string> = {
   erro: "Não foi possível falar com a IA agora. Tente de novo.",
 };
 
-export type ResultadoAnuncio = { ok: true; sugestao: SugestaoAviso } | { ok: false; erro: string };
+export type ResultadoAnuncio =
+  | { ok: true; sugestao: SugestaoAviso; rascunhoId: string }
+  | { ok: false; erro: string };
 
 /**
  * Lê o anúncio colado e devolve os campos do aviso para conferência. Não
@@ -168,16 +186,83 @@ export async function interpretarAnuncio(anuncio: unknown): Promise<ResultadoAnu
             : "A IA atingiu o limite de uso do dia. O aviso pode ser escrito à mão.",
       };
     }
+    const memoria = await memoriaDaIADeAvisos();
+    // O primeiro `ok` é o modelo que venceu a corrida (os outros são cancelados).
+    let vencedor: string | null = null;
     const desfecho = await perguntar({
-      mensagens: montarMensagensAviso(valido.data, dataDeHoje()),
+      mensagens: montarMensagensAviso(valido.data, dataDeHoje(), memoria),
       interpretar: (json) => interpretarAviso(json, valido.data),
       alvos,
       maxTokens: 8000,
-      aoTentar: registrarTentativa,
+      aoTentar: (alvo, d) => {
+        if (d.ok && !vencedor) vencedor = alvo.modelo;
+        registrarTentativa(alvo, d);
+      },
     });
-    return desfecho.ok ? { ok: true, sugestao: desfecho.resultado } : { ok: false, erro: MENSAGEM[desfecho.motivo] };
+    if (!desfecho.ok) return { ok: false, erro: MENSAGEM[desfecho.motivo] };
+
+    const [rascunho] = await db
+      .insert(schema.rascunhosAviso)
+      .values({ anuncio: valido.data, sugestao: desfecho.resultado.valores, modelo: vencedor, criadoPor: userId })
+      .returning({ id: schema.rascunhosAviso.id });
+    return { ok: true, sugestao: desfecho.resultado, rascunhoId: rascunho!.id };
   } catch (erro) {
     console.error("[ia-aviso]", erro);
     return { ok: false, erro: MENSAGEM.erro };
   }
+}
+
+const avaliacaoSchema = z.object({
+  id: z.uuid("Rascunho inválido."),
+  nota: z.enum(["boa", "ruim"]),
+  comentario: z
+    .string()
+    .trim()
+    .max(300, "Escreva o comentário em até 300 caracteres.")
+    .transform((v) => v || null),
+});
+
+/**
+ * A avaliação de um rascunho da IA. O comentário, quando há, também entra no
+ * guia de estilo: é o jeito de ele valer nos próximos rascunhos, e não só
+ * ficar registrado neste.
+ */
+export async function avaliarRascunho(entrada: unknown): Promise<ResultadoAcao> {
+  return executar(avaliacaoSchema, entrada, async (dados, userId) => {
+    await exigirAdministrador(userId);
+    const alterados = await db
+      .update(schema.rascunhosAviso)
+      .set({ nota: dados.nota, comentario: dados.comentario })
+      .where(eq(schema.rascunhosAviso.id, dados.id))
+      .returning({ id: schema.rascunhosAviso.id });
+    if (alterados.length === 0) throw new ErroDeRegra("geral", "Esse rascunho não existe mais.");
+    if (dados.comentario) await inserirRegra(dados.comentario, userId);
+  }, ROTAS);
+}
+
+const regraSchema = z.object({
+  texto: z.string().trim().min(3, "Escreva a regra.").max(300, "Escreva a regra em até 300 caracteres."),
+});
+
+export async function adicionarRegraEstilo(entrada: unknown): Promise<ResultadoAcao> {
+  return executar(regraSchema, entrada, async (dados, userId) => {
+    await exigirAdministrador(userId);
+    await inserirRegra(dados.texto, userId);
+  }, ROTAS);
+}
+
+export async function excluirRegraEstilo(id: string): Promise<ResultadoAcao> {
+  return executar(z.object({ id: z.uuid("Regra inválida.") }), { id }, async (dados, userId) => {
+    await exigirAdministrador(userId);
+    await db.delete(schema.regrasEstiloAviso).where(eq(schema.regrasEstiloAviso.id, dados.id));
+  }, ROTAS);
+}
+
+/** Cada regra entra em todo pedido à IA: o guia tem teto para não estourar o contexto do modelo. */
+async function inserirRegra(texto: string, userId: string) {
+  const [total] = await db.select({ n: count() }).from(schema.regrasEstiloAviso);
+  if ((total?.n ?? 0) >= MAX_REGRAS) {
+    throw new ErroDeRegra("geral", `O guia de estilo chegou a ${MAX_REGRAS} regras. Apague as que não valem mais para incluir esta.`);
+  }
+  await db.insert(schema.regrasEstiloAviso).values({ texto, criadoPor: userId });
 }

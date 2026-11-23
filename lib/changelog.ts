@@ -49,6 +49,17 @@ export const rotulos: Record<TipoMudanca, string> = {
 /** Mais recente primeiro: é o que interessa a quem abre a página. */
 export const changelog: Versao[] = [
   {
+    versao: "1.30",
+    data: "2026-11-23",
+    mudancas: [
+      {
+        tipo: "melhoria",
+        texto:
+          "A IA que monta os avisos aprende com quem publica: usa os últimos avisos aprovados como exemplo, nota o que foi corrigido em cada rascunho e segue um guia de estilo que cresce com as avaliações.",
+      },
+    ],
+  },
+  {
     versao: "1.29",
     data: "2026-11-18",
     mudancas: [

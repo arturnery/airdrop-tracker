@@ -2190,6 +2190,27 @@ o Discord confirma. A publicação não depende do Discord; o card mostra a quem
 que ainda não saiu, com o botão de enviar. Editar não reenvia. Avisos de antes do canal
 aparecem como "ainda não saiu" e podem ser enviados pelo mesmo botão.
 
+**Memória da IA dos avisos.** Os modelos gratuitos não podem ser re-treinados, então a IA
+aprende pelo que entra no pedido (`montarMensagensAviso` com `MemoriaDaIA`, montada em
+`db/queries/estilo-avisos.ts`):
+
+- `rascunhos_aviso` guarda cada rascunho: o anúncio colado, os campos como a IA devolveu, o
+  modelo que respondeu e, se publicado, o aviso que saiu dele (`publicarAviso` recebe o
+  `rascunhoId`). Os três últimos pares (anúncio, aviso como está hoje) entram como conversa
+  anterior, pergunta e resposta: é o sinal mais forte, porque o publicado já foi revisado.
+  Rascunho avaliado como ruim não vira exemplo.
+- A diferença entre o rascunho e o publicado, nos campos de estilo (título, tópicos, alerta,
+  resumo, o que fazer), entra no sistema como "correções" (`correcoesEntre`). Link, prazo e @
+  ficam de fora: são fatos do anúncio, não jeito de escrever.
+- `regras_estilo_aviso` é o guia de estilo, com teto de 40 regras porque cada uma entra em todo
+  pedido. Nasce do comentário ao avaliar um rascunho (👍/👎 no formulário de conferência) ou é
+  escrita no diálogo "Guia da IA", onde também se apaga.
+
+As regras e as correções vão no sistema **depois** das regras fixas e com a ressalva de que não
+valem acima delas: nenhuma regra de estilo autoriza inventar link. A conferência contra invenção
+continua rodando na resposta, com exemplo ou sem. O `modelo` gravado no rascunho também é a base
+para comparar as IAs pela nota que cada uma recebe.
+
 ## 26. Feed do X (removido)
 
 Existiu de 23/10 a 18/11/2026: uma Lista pública do X mostrada pelo embed oficial. Saiu porque o

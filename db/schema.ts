@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -1004,6 +1005,47 @@ export const avisos = pgTable(
   },
   (t) => [index("avisos_area_publicado_idx").on(t.area, t.publicadoEm)],
 );
+
+/**
+ * Cada rascunho que a IA montou a partir de um anúncio (ARCHITECTURE §24).
+ *
+ * É a memória que faz a IA dos avisos melhorar com o uso, já que os modelos
+ * gratuitos não podem ser re-treinados: o anúncio original junto do aviso que
+ * saiu publicado vira exemplo nos próximos pedidos, e a diferença entre o que
+ * a IA escreveu (`sugestao`) e o que foi publicado mostra o que ela erra.
+ *
+ * `avisoId` nulo é rascunho descartado. `nota` e `comentario` são a avaliação
+ * de quem publica; o comentário também vira regra em `regras_estilo_aviso`.
+ */
+export const rascunhosAviso = pgTable(
+  "rascunhos_aviso",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    anuncio: text("anuncio").notNull(),
+    /** Os campos como a IA devolveu, já conferidos (`ValoresAviso`). */
+    sugestao: jsonb("sugestao").notNull(),
+    /** O modelo que respondeu primeiro: base para comparar as IAs. */
+    modelo: text("modelo"),
+    nota: text("nota", { enum: ["boa", "ruim"] }),
+    comentario: text("comentario"),
+    avisoId: uuid("aviso_id").references(() => avisos.id, { onDelete: "set null" }),
+    criadoPor: uuid("criado_por").references(() => users.id, { onDelete: "set null" }),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("rascunhos_aviso_aviso_idx").on(t.avisoId)],
+);
+
+/**
+ * O guia de estilo da IA dos avisos: frases curtas de quem publica ("não usar
+ * exclamação"), que entram em todo pedido. Valem acima do estilo dos
+ * exemplos, nunca acima das regras contra inventar link, @ ou prazo.
+ */
+export const regrasEstiloAviso = pgTable("regras_estilo_aviso", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  texto: text("texto").notNull(),
+  criadoPor: uuid("criado_por").references(() => users.id, { onDelete: "set null" }),
+  criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * A saúde de cada modelo de IA: quando respondeu bem pela última vez e, se

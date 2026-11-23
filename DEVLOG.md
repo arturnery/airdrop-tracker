@@ -3954,3 +3954,24 @@ menções desligadas, confirmação de verdade com `?wait=true`, e o envio grava
 Discord confirma, com o botão de enviar no card quando não confirmou. Testado com um webhook
 falso: o aviso é publicado, o Discord recusa (404 "Unknown Webhook") e o card mostra a falha.
 
+## Marco 70: A IA dos avisos aprende com quem publica
+
+O pedido era uma IA que melhorasse com o uso, até o rascunho sair pronto. Os modelos que o
+projeto usa são gratuitos e não aceitam re-treino, e re-treinar também não seria o caminho
+certo para poucos avisos por semana. O que funciona nesse volume é dar à IA, a cada pedido, o
+que quem publica já decidiu: os últimos avisos publicados como exemplo (anúncio colado e aviso
+revisado, em pares de pergunta e resposta), as correções que o rascunho sofreu antes de sair, e
+um guia de estilo em frases curtas.
+
+Para isso cada rascunho passou a ser guardado, com o modelo que respondeu, e ligado ao aviso
+quando publicado. A avaliação (ficou bom, precisa melhorar) fica no próprio formulário de
+conferência e vale mesmo que o aviso seja descartado; o comentário vira regra do guia. O guia
+tem teto, porque cada regra custa contexto em todo pedido, e as regras de estilo entram depois
+das regras contra invenção, com a ressalva explícita de que não as anulam.
+
+Testado no navegador: regra incluída pelo guia, rascunho gerado, avaliado com comentário e
+publicado; no banco, rascunho ligado ao aviso, nota, comentário, modelo e as duas regras. Um
+segundo rascunho, já com a memória carregada, seguiu a regra nova no alerta.
+
+Próximos passos combinados: conversar com a IA para ajustar o rascunho, e aceitar o link do
+post do X como entrada.

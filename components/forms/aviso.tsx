@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Pencil, Sparkles } from "lucide-react";
+import { Check, Loader2, Pencil, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
 
 import { interpretarAnuncio } from "@/actions/avisos";
 import { CampoData } from "@/components/forms/campo-data";
@@ -38,6 +38,7 @@ export function NovoAviso({
   abertoAoMontar = false,
   aoFechar,
   editarId,
+  rascunhoId,
 }: {
   /** Preenchido pela IA a partir do anúncio colado, ou o aviso que está sendo editado. */
   inicial?: Partial<ValoresAviso>;
@@ -46,6 +47,8 @@ export function NovoAviso({
   aoFechar?: () => void;
   /** Com id, o formulário edita o aviso em vez de publicar um novo. */
   editarId?: string;
+  /** O rascunho da IA de onde vieram os valores: liga o aviso a ele e abre a avaliação. */
+  rascunhoId?: string;
 }) {
   const { acoes } = useDados();
   const editando = Boolean(editarId);
@@ -93,7 +96,7 @@ export function NovoAviso({
         };
         const resultado = avisoSchema.safeParse(bruto);
         if (!resultado.success) return erros(resultado);
-        return editarId ? acoes.atualizarAviso(editarId, bruto) : acoes.publicarAviso(bruto);
+        return editarId ? acoes.atualizarAviso(editarId, bruto) : acoes.publicarAviso(bruto, rascunhoId);
       }}
     >
       {({ erros: e }) => (
@@ -105,6 +108,7 @@ export function NovoAviso({
               ))}
             </ul>
           ) : null}
+          {rascunhoId ? <AvaliarRascunho id={rascunhoId} /> : null}
           <div className="grid gap-4 sm:grid-cols-3">
             <CampoTexto label="Projeto" name="projeto" defaultValue={inicial?.projeto} erro={e.projeto} placeholder="Extended" />
             <CampoTexto label="Ticker" name="ticker" defaultValue={inicial?.ticker} erro={e.ticker} placeholder="XTEN" />
@@ -170,7 +174,7 @@ export function AvisoComIA() {
   const [anuncio, setAnuncio] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [lendo, setLendo] = useState(false);
-  const [sugestao, setSugestao] = useState<{ dados: SugestaoAviso; versao: number } | null>(null);
+  const [sugestao, setSugestao] = useState<{ dados: SugestaoAviso; rascunhoId: string; versao: number } | null>(null);
 
   async function ler() {
     setErro(null);
@@ -181,7 +185,7 @@ export function AvisoComIA() {
         setErro(r.erro);
         return;
       }
-      setSugestao((anterior) => ({ dados: r.sugestao, versao: (anterior?.versao ?? 0) + 1 }));
+      setSugestao((anterior) => ({ dados: r.sugestao, rascunhoId: r.rascunhoId, versao: (anterior?.versao ?? 0) + 1 }));
       setAberto(false);
       setAnuncio("");
     } catch {
@@ -256,9 +260,106 @@ export function AvisoComIA() {
           key={sugestao.versao}
           inicial={sugestao.dados.valores}
           avisos={sugestao.dados.avisos}
+          rascunhoId={sugestao.rascunhoId}
           abertoAoMontar
         />
       ) : null}
     </>
+  );
+}
+
+/**
+ * A nota de quem publica para o rascunho da IA, dentro do formulário de
+ * conferência. Vale mesmo que o aviso não seja publicado: um rascunho ruim
+ * descartado também ensina. O comentário vira regra do guia de estilo.
+ *
+ * Os botões são `type="button"` porque moram dentro do formulário do aviso:
+ * enviar a avaliação não pode publicar o aviso.
+ */
+function AvaliarRascunho({ id }: { id: string }) {
+  const { acoes } = useDados();
+  const [nota, setNota] = useState<"boa" | "ruim" | null>(null);
+  const [comentario, setComentario] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [guardada, setGuardada] = useState<{ comRegra: boolean } | null>(null);
+
+  if (guardada) {
+    return (
+      <p role="status" className="border-positive/30 bg-positive/5 flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
+        <Check className="text-positive size-4 shrink-0" aria-hidden="true" />
+        {guardada.comRegra
+          ? "Avaliação guardada. O comentário entrou no guia de estilo e vale para os próximos rascunhos."
+          : "Avaliação guardada."}
+      </p>
+    );
+  }
+
+  async function enviar() {
+    if (!nota) return;
+    setErro(null);
+    setEnviando(true);
+    try {
+      const erros = await acoes.avaliarRascunho({ id, nota, comentario });
+      if (erros) {
+        setErro(Object.values(erros)[0] ?? "Não foi possível guardar a avaliação.");
+        return;
+      }
+      setGuardada({ comRegra: comentario.trim().length > 0 });
+    } catch {
+      setErro("Não foi possível falar com o servidor. Tente de novo.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const opcao = (valor: "boa" | "ruim", Icone: typeof ThumbsUp, rotulo: string) => (
+    <Button
+      type="button"
+      size="sm"
+      variant={nota === valor ? "default" : "outline"}
+      aria-pressed={nota === valor}
+      onClick={() => setNota(valor)}
+    >
+      <Icone className="size-4" aria-hidden="true" />
+      {rotulo}
+    </Button>
+  );
+
+  return (
+    <fieldset className="border-border space-y-3 rounded-md border p-3">
+      <legend className="text-muted-foreground px-1 text-xs font-medium">Como ficou o rascunho da IA?</legend>
+      <div className="flex flex-wrap gap-2">
+        {opcao("boa", ThumbsUp, "Ficou bom")}
+        {opcao("ruim", ThumbsDown, "Precisa melhorar")}
+      </div>
+      {nota ? (
+        <>
+          <label className="block space-y-1">
+            <span className="text-sm font-medium">O que a IA deve fazer diferente nos próximos? (opcional)</span>
+            <textarea
+              value={comentario}
+              onChange={(e) => setComentario(e.target.value)}
+              maxLength={300}
+              rows={2}
+              placeholder="Ex.: título sem exclamação; o alerta sempre fala de golpe"
+              className="border-input focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-[3px]"
+            />
+            <span className="text-muted-foreground block text-xs">
+              Vira uma regra do guia de estilo. Os seus ajustes no aviso antes de publicar também ensinam a IA.
+            </span>
+          </label>
+          {erro ? (
+            <p role="alert" className="text-negative text-sm">
+              {erro}
+            </p>
+          ) : null}
+          <Button type="button" size="sm" variant="secondary" disabled={enviando} onClick={enviar}>
+            {enviando ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+            Enviar avaliação
+          </Button>
+        </>
+      ) : null}
+    </fieldset>
   );
 }

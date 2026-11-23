@@ -104,7 +104,12 @@ async function main() {
       if (pendencia) pendentes.push(pendencia);
 
       const colunas = Object.keys(linhaPronta);
-      const valores = colunas.map((c) => linhaPronta[c]);
+      // Coluna jsonb (rascunhos_aviso.sugestao) volta do backup como objeto;
+      // vai como texto JSON. Lista fica como está: é array do Postgres.
+      const valores = colunas.map((c) => {
+        const v = linhaPronta[c];
+        return v !== null && typeof v === "object" && !Array.isArray(v) ? JSON.stringify(v) : v;
+      });
       const marcadores = colunas.map((_, i) => `$${i + 1}`).join(", ");
 
       await sql.query(
