@@ -3975,3 +3975,17 @@ segundo rascunho, já com a memória carregada, seguiu a regra nova no alerta.
 
 Próximos passos combinados: conversar com a IA para ajustar o rascunho, e aceitar o link do
 post do X como entrada.
+
+## Marco 71: Aviso a partir do link do X, e ajuste por conversa
+
+O link do X tinha ficado de fora da entrada porque a API oficial é paga. O endpoint que o X usa
+para mostrar um post incorporado em outro site entrega o texto sem login, e foi conferido ao vivo
+com o anúncio da Extended. Ele tem dois limites, ambos tratados como falha visível e não
+silenciosa: não é API documentada (qualquer falha vira "cole o texto do post") e entrega post
+longo cortado (a conferência avisa quando percebe). A leitura do post acontece antes de reservar
+a cota da IA, para um link quebrado não gastar uso.
+
+O ajuste por conversa reaproveita a conferência contra invenção, com uma diferença necessária: o
+que quem publica escreveu também é fonte. Sem isso, pedir "encurta o resumo" apagaria um link
+digitado à mão no formulário, porque ele não estava no anúncio. O teste dessa regra foi conferido
+com a regra desligada, e falha.

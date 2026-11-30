@@ -140,6 +140,49 @@ export function montarMensagensAviso(anuncio: string, hoje: string, memoria?: Me
 }
 
 const texto = z.string().nullish().catch(null);
+/** Tamanho máximo de um pedido de ajuste ("encurta o resumo"). */
+export const MAX_PEDIDO = 500;
+
+/**
+ * Pedido de ajuste num aviso já montado: a IA recebe o anúncio, o aviso como
+ * está no formulário (com o que quem publica já mexeu) e o pedido, e devolve o
+ * aviso inteiro de novo, mudando só o que foi pedido.
+ */
+export function montarMensagensAjuste(
+  anuncio: string,
+  hoje: string,
+  atual: Partial<ValoresAviso>,
+  pedido: string,
+  regras: string[] = [],
+): Mensagens {
+  const [sistema] = montarMensagensAviso(anuncio, hoje, { regras, exemplos: [], correcoes: [] });
+  return [
+    {
+      role: "system",
+      content: `${sistema!.content as string}
+
+Agora você AJUSTA um aviso que já foi montado e revisado. Devolva o aviso inteiro, no mesmo formato JSON, mudando só o que o pedido de ajuste pede; o resto fica exatamente como está no aviso atual. Fatos novos (link, data, número) só se estiverem no anúncio ou no pedido.`,
+    },
+    {
+      role: "user",
+      content: `Anúncio:\n"""\n${anuncio.slice(0, MAX_ANUNCIO)}\n"""\n\nAviso atual:\n${valoresComoResposta(atual)}\n\nPedido de ajuste:\n"""\n${pedido.slice(0, MAX_PEDIDO)}\n"""`,
+    },
+  ];
+}
+
+/**
+ * O texto contra o qual a resposta de um ajuste é conferida: o anúncio, mais
+ * o que quem publica escreveu (os campos de fato do formulário e o pedido).
+ * Um link digitado à mão no formulário não pode ser descartado no ajuste só
+ * por não estar no anúncio; um link que a IA inventar continua sendo.
+ */
+export function fonteDoAjuste(anuncio: string, atual: Partial<ValoresAviso>, pedido: string): string {
+  const prazo = atual.prazo && /^\d{4}-\d{2}-\d{2}$/.test(atual.prazo) ? atual.prazo.split("-").reverse().join("/") : "";
+  return [anuncio, pedido, atual.link, atual.perfilX, atual.ticker, atual.postOficialX, prazo]
+    .filter(Boolean)
+    .join("\n");
+}
+
 const respostaSchema = z.object({
   destaques: z.array(z.string()).nullish().catch(null),
   ticker: texto,

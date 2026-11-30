@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Loader2, Pencil, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Check, Loader2, Pencil, Send, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
 
-import { interpretarAnuncio } from "@/actions/avisos";
+import { ajustarRascunho, interpretarAnuncio } from "@/actions/avisos";
 import { CampoData } from "@/components/forms/campo-data";
 import { BotaoNovo, Formulario } from "@/components/forms/dialogs";
 import { CampoArea, CampoTexto } from "@/components/forms/fields";
@@ -18,10 +18,30 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { MAX_ANUNCIO, type SugestaoAviso, type ValoresAviso } from "@/lib/interpretar-aviso";
+import { MAX_ANUNCIO, MAX_PEDIDO, type SugestaoAviso, type ValoresAviso } from "@/lib/interpretar-aviso";
+import { linkSozinhoDoX } from "@/lib/post-x";
 import { avisoSchema, erros } from "@/lib/validators";
 
 const texto = (dados: FormData, campo: string) => String(dados.get(campo) ?? "");
+
+const CAMPOS: (keyof ValoresAviso)[] = [
+  "titulo",
+  "resumo",
+  "acao",
+  "prazo",
+  "link",
+  "projeto",
+  "perfilX",
+  "chamadaX",
+  "destaques",
+  "ticker",
+  "alerta",
+  "postOficialX",
+];
+
+/** Os campos do aviso como estão no formulário, com o que quem publica já mexeu. */
+const valoresDoFormulario = (dados: FormData) =>
+  Object.fromEntries(CAMPOS.map((c) => [c, texto(dados, c)])) as ValoresAviso;
 
 /**
  * Criar ou editar um aviso do mural de Airdrops. Campos não controlados
@@ -39,6 +59,7 @@ export function NovoAviso({
   aoFechar,
   editarId,
   rascunhoId,
+  ajuste,
 }: {
   /** Preenchido pela IA a partir do anúncio colado, ou o aviso que está sendo editado. */
   inicial?: Partial<ValoresAviso>;
@@ -49,6 +70,8 @@ export function NovoAviso({
   editarId?: string;
   /** O rascunho da IA de onde vieram os valores: liga o aviso a ele e abre a avaliação. */
   rascunhoId?: string;
+  /** Com rascunho: os pedidos de ajuste já feitos e o que fazer com o aviso ajustado. */
+  ajuste?: { pedidos: string[]; aoAjustar: (pedido: string, sugestao: SugestaoAviso) => void };
 }) {
   const { acoes } = useDados();
   const editando = Boolean(editarId);
@@ -80,20 +103,7 @@ export function NovoAviso({
       aoFechar={aoFechar}
       rotuloEnvio={editando ? "Salvar" : "Publicar aviso"}
       aoEnviar={(dados) => {
-        const bruto = {
-          titulo: texto(dados, "titulo"),
-          resumo: texto(dados, "resumo"),
-          acao: texto(dados, "acao"),
-          prazo: texto(dados, "prazo"),
-          link: texto(dados, "link"),
-          projeto: texto(dados, "projeto"),
-          perfilX: texto(dados, "perfilX"),
-          chamadaX: texto(dados, "chamadaX"),
-          destaques: texto(dados, "destaques"),
-          ticker: texto(dados, "ticker"),
-          alerta: texto(dados, "alerta"),
-          postOficialX: texto(dados, "postOficialX"),
-        };
+        const bruto = valoresDoFormulario(dados);
         const resultado = avisoSchema.safeParse(bruto);
         if (!resultado.success) return erros(resultado);
         return editarId ? acoes.atualizarAviso(editarId, bruto) : acoes.publicarAviso(bruto, rascunhoId);
@@ -108,6 +118,7 @@ export function NovoAviso({
               ))}
             </ul>
           ) : null}
+          {rascunhoId && ajuste ? <AjustarComIA rascunhoId={rascunhoId} {...ajuste} /> : null}
           {rascunhoId ? <AvaliarRascunho id={rascunhoId} /> : null}
           <div className="grid gap-4 sm:grid-cols-3">
             <CampoTexto label="Projeto" name="projeto" defaultValue={inicial?.projeto} erro={e.projeto} placeholder="Extended" />
@@ -174,7 +185,13 @@ export function AvisoComIA() {
   const [anuncio, setAnuncio] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [lendo, setLendo] = useState(false);
-  const [sugestao, setSugestao] = useState<{ dados: SugestaoAviso; rascunhoId: string; versao: number } | null>(null);
+  const [sugestao, setSugestao] = useState<{
+    dados: SugestaoAviso;
+    rascunhoId: string;
+    versao: number;
+    pedidos: string[];
+  } | null>(null);
+  const ehLink = linkSozinhoDoX(anuncio) !== null;
 
   async function ler() {
     setErro(null);
@@ -185,7 +202,12 @@ export function AvisoComIA() {
         setErro(r.erro);
         return;
       }
-      setSugestao((anterior) => ({ dados: r.sugestao, rascunhoId: r.rascunhoId, versao: (anterior?.versao ?? 0) + 1 }));
+      setSugestao((anterior) => ({
+        dados: r.sugestao,
+        rascunhoId: r.rascunhoId,
+        versao: (anterior?.versao ?? 0) + 1,
+        pedidos: [],
+      }));
       setAberto(false);
       setAnuncio("");
     } catch {
@@ -214,8 +236,8 @@ export function AvisoComIA() {
           <DialogHeader>
             <DialogTitle>Montar aviso com IA</DialogTitle>
             <DialogDescription>
-              Cole o texto do anúncio (o post do projeto, a página do blog, a mensagem do Discord). A IA
-              monta o aviso e você confere antes de publicar.
+              Cole o link do post do projeto no X, ou o texto do anúncio (o post, a página do blog, a
+              mensagem do Discord). A IA monta o aviso e você confere antes de publicar.
             </DialogDescription>
           </DialogHeader>
           <label className="block">
@@ -225,12 +247,14 @@ export function AvisoComIA() {
               onChange={(e) => setAnuncio(e.target.value)}
               maxLength={MAX_ANUNCIO}
               rows={9}
-              placeholder="Cole aqui o anúncio…"
+              placeholder="https://x.com/projeto/status/… ou o texto do anúncio"
               className="border-input focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-[3px]"
             />
           </label>
           <p className="text-muted-foreground -mt-2 text-xs">
-            Link do X não funciona: o X bloqueia a leitura automática. Copie o texto do post.
+            {ehLink
+              ? "Link de post do X: o texto vem do próprio X. Post longo pode chegar cortado; se acontecer, o aviso avisa."
+              : "Só o link, sem mais nada, para o texto vir do X. Com texto junto, vale o texto."}
           </p>
           {erro ? (
             <p role="alert" className="border-negative/30 bg-negative/5 text-negative rounded-md border px-3 py-2 text-sm">
@@ -241,11 +265,11 @@ export function AvisoComIA() {
             <Button type="button" variant="ghost" disabled={lendo} onClick={() => setAberto(false)}>
               Cancelar
             </Button>
-            <Button type="button" disabled={lendo || anuncio.trim().length < 40} onClick={ler}>
+            <Button type="button" disabled={lendo || (!ehLink && anuncio.trim().length < 40)} onClick={ler}>
               {lendo ? (
                 <>
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  Lendo o anúncio…
+                  {ehLink ? "Lendo o post…" : "Lendo o anúncio…"}
                 </>
               ) : (
                 "Montar aviso"
@@ -261,6 +285,15 @@ export function AvisoComIA() {
           inicial={sugestao.dados.valores}
           avisos={sugestao.dados.avisos}
           rascunhoId={sugestao.rascunhoId}
+          ajuste={{
+            pedidos: sugestao.pedidos,
+            aoAjustar: (pedido, dados) =>
+              setSugestao((anterior) =>
+                anterior
+                  ? { ...anterior, dados, versao: anterior.versao + 1, pedidos: [...anterior.pedidos, pedido] }
+                  : anterior,
+              ),
+          }}
           abertoAoMontar
         />
       ) : null}
@@ -360,6 +393,101 @@ function AvaliarRascunho({ id }: { id: string }) {
           </Button>
         </>
       ) : null}
+    </fieldset>
+  );
+}
+
+/**
+ * Conversa com a IA sobre o aviso aberto: um pedido por vez, sobre o aviso
+ * como está no formulário (com o que já foi mexido à mão). O aviso ajustado
+ * reabre o formulário com os valores novos; nada é publicado.
+ *
+ * Os valores são lidos do próprio formulário (`botao.form`), que é onde eles
+ * moram: os campos não são controlados.
+ */
+function AjustarComIA({
+  rascunhoId,
+  pedidos,
+  aoAjustar,
+}: {
+  rascunhoId: string;
+  pedidos: string[];
+  aoAjustar: (pedido: string, sugestao: SugestaoAviso) => void;
+}) {
+  const [pedido, setPedido] = useState("");
+  const [ajustando, setAjustando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function ajustar(formulario: HTMLFormElement | null) {
+    if (!formulario) return;
+    setErro(null);
+    setAjustando(true);
+    try {
+      const r = await ajustarRascunho({ rascunhoId, pedido, valores: valoresDoFormulario(new FormData(formulario)) });
+      if (!r.ok) {
+        setErro(r.erro);
+        return;
+      }
+      aoAjustar(pedido.trim(), r.sugestao);
+    } catch {
+      setErro("Não foi possível falar com o servidor. Confira a conexão e tente de novo.");
+    } finally {
+      setAjustando(false);
+    }
+  }
+
+  return (
+    <fieldset className="border-border space-y-2 rounded-md border p-3">
+      <legend className="text-muted-foreground px-1 text-xs font-medium">Pedir ajuste à IA</legend>
+      {pedidos.length > 0 ? (
+        <ul className="space-y-1 text-sm" aria-label="Ajustes já feitos">
+          {pedidos.map((p, i) => (
+            <li key={i} className="text-muted-foreground flex gap-2">
+              <Check className="text-positive mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">{p}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="flex items-end gap-2">
+        <label className="min-w-0 flex-1">
+          <span className="sr-only">O que mudar no aviso</span>
+          <textarea
+            value={pedido}
+            onChange={(e) => setPedido(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter envia o pedido; Shift+Enter quebra a linha. Sem isso, o
+              // Enter não faz nada aqui e o hábito de chat se perde.
+              if (e.key === "Enter" && !e.shiftKey && !ajustando && pedido.trim().length >= 3) {
+                e.preventDefault();
+                void ajustar(e.currentTarget.form);
+              }
+            }}
+            maxLength={MAX_PEDIDO}
+            rows={2}
+            placeholder="Ex.: deixa o resumo em duas frases; o prazo é dia 30"
+            className="border-input focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-[3px]"
+          />
+        </label>
+        <Button
+          type="button"
+          size="sm"
+          disabled={ajustando || pedido.trim().length < 3}
+          onClick={(e) => ajustar(e.currentTarget.form)}
+        >
+          {ajustando ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Send className="size-4" aria-hidden="true" />}
+          {ajustando ? "Ajustando…" : "Ajustar"}
+        </Button>
+      </div>
+      {erro ? (
+        <p role="alert" className="text-negative text-sm">
+          {erro}
+        </p>
+      ) : (
+        <p className="text-muted-foreground text-xs">
+          A IA muda só o que você pedir e mantém o que você já editou. O aviso só sai quando você publicar.
+        </p>
+      )}
     </fieldset>
   );
 }

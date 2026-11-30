@@ -2152,8 +2152,25 @@ Airdrops do menu); `avisos.area` é um enum que ganha um valor a cada área nova
 **Publicação.** Só quem administra (`exigirAdministrador` em `actions/avisos.ts`). Pode
 escrever à mão ou usar "Aviso com IA": cola o texto do anúncio, a IA (tarefa `aviso`, §18.8)
 devolve título, resumo, o que fazer, prazo, link, projeto, @ do X e a chamada do post, e o
-formulário abre para conferência. Nada é publicado sem o clique. Link de post do X não
-serve de entrada: o X bloqueia a leitura automática sem a API paga, então cola-se o texto.
+formulário abre para conferência. Nada é publicado sem o clique.
+
+**Link do X como entrada** (`lib/post-x.ts`). Quando a entrada é só o link de um post, o texto
+vem do endpoint que o X usa para o post incorporado em outros sites
+(`cdn.syndication.twimg.com/tweet-result`, público, sem login nem chave, com um token derivado do
+id). Os links encurtados (t.co) viram o endereço real, o da mídia sai, o post citado entra, e o
+link do post vai no fim do texto, o que o torna aceito como post oficial pela conferência. Não é
+API documentada: toda falha (post apagado, protegido, formato novo, sem resposta em 8 s) vira
+pedido para colar o texto, nunca aviso montado sobre texto que não chegou. Post longo ("note")
+chega cortado nesse endpoint; quando dá para perceber, a conferência avisa.
+
+**Ajuste por conversa** (`ajustarRascunho`). Com o rascunho aberto, quem publica pede uma mudança
+("encurta o resumo", "o prazo é dia 30"). A IA recebe o anúncio, o aviso como está no formulário
+(com o que já foi editado à mão) e o pedido, e devolve o aviso inteiro, mudando só o pedido. A
+resposta passa pela mesma conferência contra invenção, com uma fonte ampliada (`fonteDoAjuste`):
+o anúncio mais o que quem publica escreveu (o pedido e os campos de fato do formulário). Um link
+digitado à mão não cai no ajuste; um link inventado pela IA continua caindo. O ajuste não grava
+nada: o rascunho original fica como estava, e a diferença dele para o publicado já inclui o que
+os ajustes mudaram.
 
 **Contra invenção** (`lib/interpretar-aviso.ts`). O link só fica se estiver escrito no
 anúncio; o @ só se aparecer nele; o prazo só se o dia aparecer. O que não passa vira campo em

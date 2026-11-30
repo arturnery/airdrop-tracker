@@ -6,7 +6,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-336791?logo=postgresql&logoColor=white)
 ![Drizzle](https://img.shields.io/badge/Drizzle-ORM-C5F74F?logo=drizzle&logoColor=black)
 ![LLM](https://img.shields.io/badge/LLM-Gemini%20%2B%20OpenRouter-4285F4?logo=googlegemini&logoColor=white)
-![Tests](https://img.shields.io/badge/testes-531%20passando-3FB950)
+![Tests](https://img.shields.io/badge/testes-543%20passando-3FB950)
 ![License](https://img.shields.io/badge/licen%C3%A7a-MIT-3FB950)
 
 Controle financeiro para quem farma airdrops em várias carteiras ao mesmo tempo: quanto foi
@@ -162,7 +162,8 @@ senhas temporárias, mas não vê o farming de ninguém.
 - **Mural de avisos (Airdrops).** Quem administra cola o anúncio de um projeto e a IA monta
   o aviso: título, resumo, o que fazer, prazo e link oficial. Link, @ do projeto e prazo só
   ficam se estiverem no texto colado; o que a IA inventar é descartado com aviso, porque link
-  falso é o golpe mais comum em airdrop. A IA aprende com quem publica: os últimos avisos
+  falso é o golpe mais comum em airdrop. Aceita o link do post do X no lugar do texto, e o
+  rascunho pode ser ajustado em conversa com a IA antes de publicar. A IA aprende com quem publica: os últimos avisos
   aprovados entram como exemplo, as correções feitas no rascunho e um guia de estilo também.
   Cada aviso sai também num canal do Discord, por webhook, e pode ser compartilhado no X.
 - **Livro-razão por projeto e conta.** Aportes, rendimentos, retiradas e taxas como
@@ -637,7 +638,7 @@ npx tsx scripts/limpar-dados.ts --producao --confirmar   # produção, apaga
 ## Testes
 
 ```bash
-npm test              # 531 testes
+npm test              # 543 testes
 npm run test:watch    # modo observação
 npm run check         # typecheck sem emitir
 npm run lint

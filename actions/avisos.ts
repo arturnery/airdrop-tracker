@@ -14,7 +14,18 @@ import { montarMensagemAvisoDiscord, type AvisoParaDiscord } from "@/lib/avisos-
 import { env } from "@/lib/env";
 import { getCurrentUserId } from "@/lib/auth";
 import { dataDeHoje } from "@/lib/dates";
-import { interpretarAviso, MAX_ANUNCIO, montarMensagensAviso, type SugestaoAviso } from "@/lib/interpretar-aviso";
+import {
+  fonteDoAjuste,
+  idDoPostX,
+  interpretarAviso,
+  MAX_ANUNCIO,
+  MAX_PEDIDO,
+  montarMensagensAjuste,
+  montarMensagensAviso,
+  type SugestaoAviso,
+  type ValoresAviso,
+} from "@/lib/interpretar-aviso";
+import { enderecoDoPost, linkSozinhoDoX, textoDoPost } from "@/lib/post-x";
 import { perguntar, type Motivo } from "@/lib/perguntar-ia";
 import { avisoSchema } from "@/lib/validators";
 
@@ -152,63 +163,190 @@ export type ResultadoAnuncio =
   | { ok: false; erro: string };
 
 /**
- * Lê o anúncio colado e devolve os campos do aviso para conferência. Não
- * publica nada. Usa a IA da tarefa "aviso" (`lib/alvos-ia`), que é só texto:
- * o Gemini fica reservado aos prints de operação.
+ * Lê o anúncio colado (ou o post do X, quando a entrada é só o link dele) e
+ * devolve os campos do aviso para conferência. Não publica nada. Usa a IA da
+ * tarefa "aviso" (`lib/alvos-ia`), que é só texto: o Gemini fica reservado
+ * aos prints de operação.
  */
-export async function interpretarAnuncio(anuncio: unknown): Promise<ResultadoAnuncio> {
+export async function interpretarAnuncio(entrada: unknown): Promise<ResultadoAnuncio> {
+  const bruto = z.string().trim().min(1, "Cole o texto do anúncio ou o link do post do X.").safeParse(entrada);
+  if (!bruto.success) return { ok: false, erro: bruto.error.issues[0]?.message ?? "Texto inválido." };
+
+  const preparo = await prepararIA("Só quem publica avisos pode usar a IA para montá-los.");
+  if (!preparo.ok) return preparo;
+  const { userId, alvos } = preparo;
+
+  // Só o link de um post: o texto vem do X, antes de gastar a cota da IA.
+  const avisosDaLeitura: string[] = [];
+  let anuncio = bruto.data;
+  const link = linkSozinhoDoX(anuncio);
+  if (link) {
+    const lido = await lerPostDoX(link);
+    if (!lido.ok) return lido;
+    anuncio = lido.texto;
+    if (lido.cortado) {
+      avisosDaLeitura.push(
+        "O post é longo e o X entregou só o começo dele. Confira o aviso contra o post, ou monte de novo colando o texto inteiro.",
+      );
+    }
+  }
+
   const valido = z
     .string()
-    .trim()
-    .min(40, "Cole o texto do anúncio (o post ou a página do projeto).")
+    .min(40, "Cole o texto do anúncio (o post ou a página do projeto), ou só o link do post do X.")
     .max(MAX_ANUNCIO, `O texto passou de ${MAX_ANUNCIO} caracteres. Cole só a parte do anúncio.`)
     .safeParse(anuncio);
   if (!valido.success) return { ok: false, erro: valido.error.issues[0]?.message ?? "Texto inválido." };
 
-  const alvos = alvosDa("aviso");
-  if (alvos.length === 0) return { ok: false, erro: "A IA dos avisos ainda não foi configurada neste servidor." };
-
-  const userId = await getCurrentUserId();
-  try {
-    await exigirAdministrador(userId);
-  } catch {
-    return { ok: false, erro: "Só quem publica avisos pode usar a IA para montá-los." };
-  }
-
   try {
     const recusa = await reservarUsoDaIA(userId);
-    if (recusa) {
-      return {
-        ok: false,
-        erro:
-          recusa === "pessoa"
-            ? "Você atingiu o limite de uso da IA nas últimas 24 horas. O aviso pode ser escrito à mão."
-            : "A IA atingiu o limite de uso do dia. O aviso pode ser escrito à mão.",
-      };
-    }
+    if (recusa) return { ok: false, erro: mensagemDeLimite(recusa) };
+
     const memoria = await memoriaDaIADeAvisos();
-    // O primeiro `ok` é o modelo que venceu a corrida (os outros são cancelados).
-    let vencedor: string | null = null;
-    const desfecho = await perguntar({
+    const corrida = perguntarComVencedor({
       mensagens: montarMensagensAviso(valido.data, dataDeHoje(), memoria),
       interpretar: (json) => interpretarAviso(json, valido.data),
       alvos,
-      maxTokens: 8000,
-      aoTentar: (alvo, d) => {
-        if (d.ok && !vencedor) vencedor = alvo.modelo;
-        registrarTentativa(alvo, d);
-      },
     });
+    const desfecho = await corrida.desfecho;
     if (!desfecho.ok) return { ok: false, erro: MENSAGEM[desfecho.motivo] };
 
     const [rascunho] = await db
       .insert(schema.rascunhosAviso)
-      .values({ anuncio: valido.data, sugestao: desfecho.resultado.valores, modelo: vencedor, criadoPor: userId })
+      .values({ anuncio: valido.data, sugestao: desfecho.resultado.valores, modelo: corrida.vencedor(), criadoPor: userId })
       .returning({ id: schema.rascunhosAviso.id });
-    return { ok: true, sugestao: desfecho.resultado, rascunhoId: rascunho!.id };
+    const sugestao = { ...desfecho.resultado, avisos: [...avisosDaLeitura, ...desfecho.resultado.avisos] };
+    return { ok: true, sugestao, rascunhoId: rascunho!.id };
   } catch (erro) {
     console.error("[ia-aviso]", erro);
     return { ok: false, erro: MENSAGEM.erro };
+  }
+}
+
+const ajusteSchema = z.object({
+  rascunhoId: z.uuid("Rascunho inválido."),
+  pedido: z
+    .string()
+    .trim()
+    .min(3, "Escreva o que mudar no aviso.")
+    .max(MAX_PEDIDO, `Escreva o pedido em até ${MAX_PEDIDO} caracteres.`),
+  valores: z.record(z.string(), z.string().max(2000)),
+});
+
+/**
+ * Pede à IA um ajuste no aviso que está no formulário ("encurta o resumo",
+ * "o prazo é dia 30"). Devolve o aviso inteiro de novo para conferência; não
+ * grava nada. O rascunho original fica como estava: a diferença entre ele e o
+ * publicado é o que ensina a IA, e o ajuste faz parte dessa diferença.
+ */
+export async function ajustarRascunho(entrada: unknown): Promise<ResultadoAnuncio> {
+  const valido = ajusteSchema.safeParse(entrada);
+  if (!valido.success) return { ok: false, erro: valido.error.issues[0]?.message ?? "Pedido inválido." };
+  const { rascunhoId, pedido } = valido.data;
+  const atual = valido.data.valores as Partial<ValoresAviso>;
+
+  const preparo = await prepararIA("Só quem publica avisos pode pedir ajustes à IA.");
+  if (!preparo.ok) return preparo;
+  const { userId, alvos } = preparo;
+
+  try {
+    const [rascunho] = await db
+      .select({ anuncio: schema.rascunhosAviso.anuncio })
+      .from(schema.rascunhosAviso)
+      .where(eq(schema.rascunhosAviso.id, rascunhoId))
+      .limit(1);
+    if (!rascunho) return { ok: false, erro: "Esse rascunho não existe mais. Monte o aviso de novo." };
+
+    const recusa = await reservarUsoDaIA(userId);
+    if (recusa) return { ok: false, erro: mensagemDeLimite(recusa) };
+
+    const { regras } = await memoriaDaIADeAvisos();
+    const fonte = fonteDoAjuste(rascunho.anuncio, atual, pedido);
+    const corrida = perguntarComVencedor({
+      mensagens: montarMensagensAjuste(rascunho.anuncio, dataDeHoje(), atual, pedido, regras),
+      interpretar: (json) => interpretarAviso(json, fonte),
+      alvos,
+    });
+    const desfecho = await corrida.desfecho;
+    if (!desfecho.ok) {
+      return {
+        ok: false,
+        erro: desfecho.motivo === "resposta" ? "A IA não conseguiu aplicar esse ajuste. Tente escrever o pedido de outro jeito." : MENSAGEM[desfecho.motivo],
+      };
+    }
+    // O título do post do X não passa pela IA: fica o que estava no formulário.
+    const valores = { ...desfecho.resultado.valores, chamadaX: atual.chamadaX ?? "" };
+    return { ok: true, sugestao: { valores, avisos: desfecho.resultado.avisos }, rascunhoId };
+  } catch (erro) {
+    console.error("[ia-aviso ajuste]", erro);
+    return { ok: false, erro: MENSAGEM.erro };
+  }
+}
+
+/** O que todo uso da IA dos avisos confere antes de gastar cota: IA configurada e quem pede é admin. */
+async function prepararIA(
+  semPermissao: string,
+): Promise<{ ok: true; userId: string; alvos: ReturnType<typeof alvosDa> } | { ok: false; erro: string }> {
+  const alvos = alvosDa("aviso");
+  if (alvos.length === 0) return { ok: false, erro: "A IA dos avisos ainda não foi configurada neste servidor." };
+  const userId = await getCurrentUserId();
+  try {
+    await exigirAdministrador(userId);
+  } catch {
+    return { ok: false, erro: semPermissao };
+  }
+  return { ok: true, userId, alvos };
+}
+
+const mensagemDeLimite = (recusa: "pessoa" | string) =>
+  recusa === "pessoa"
+    ? "Você atingiu o limite de uso da IA nas últimas 24 horas. O aviso pode ser escrito à mão."
+    : "A IA atingiu o limite de uso do dia. O aviso pode ser escrito à mão.";
+
+/**
+ * `perguntar` com o registro de saúde e o nome do modelo que respondeu
+ * primeiro (os outros da corrida são cancelados e chegam como falha).
+ */
+function perguntarComVencedor<T>(pedido: Omit<Parameters<typeof perguntar<T>>[0], "maxTokens" | "aoTentar">) {
+  let vencedor: string | null = null;
+  const desfecho = perguntar<T>({
+    ...pedido,
+    maxTokens: 8000,
+    aoTentar: (alvo, d) => {
+      if (d.ok && !vencedor) vencedor = alvo.modelo;
+      registrarTentativa(alvo, d);
+    },
+  });
+  return { desfecho, vencedor: () => vencedor };
+}
+
+/**
+ * Busca o post no X. Toda falha vira pedido para colar o texto: um aviso
+ * montado sobre um texto que não chegou seria pior que nenhum.
+ */
+async function lerPostDoX(link: string): Promise<{ ok: true; texto: string; cortado: boolean } | { ok: false; erro: string }> {
+  const id = idDoPostX(link);
+  if (!id) return { ok: false, erro: "Esse link não é de um post do X." };
+  const colar = "Cole o texto do post no lugar do link.";
+  try {
+    const resposta = await fetch(enderecoDoPost(id), { signal: AbortSignal.timeout(8_000), cache: "no-store" });
+    if (resposta.status === 404) return { ok: false, erro: `Não achei esse post: ele pode ter sido apagado ou ser de conta protegida. ${colar}` };
+    if (!resposta.ok) {
+      console.error("[post-x] status", resposta.status);
+      return { ok: false, erro: `O X não entregou o post agora. ${colar}` };
+    }
+    const lido = textoDoPost(await resposta.json(), link);
+    if (!lido.ok) {
+      if (lido.motivo === "formato") console.error("[post-x] formato inesperado para", id);
+      return {
+        ok: false,
+        erro: lido.motivo === "indisponivel" ? `Esse post não está público. ${colar}` : `Não consegui ler o texto desse post. ${colar}`,
+      };
+    }
+    return lido;
+  } catch (erro) {
+    console.error("[post-x]", erro);
+    return { ok: false, erro: `O X não respondeu a tempo. ${colar}` };
   }
 }
 
