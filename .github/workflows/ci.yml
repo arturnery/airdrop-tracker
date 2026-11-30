@@ -48,3 +48,90 @@ jobs:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
           AUTH_SECRET: ci-secret-com-mais-de-trinta-e-dois-caracteres
           ADMIN_EMAIL: ci@example.com
+
+  # Testes de ponta a ponta: o app de verdade, num navegador de verdade, contra
+  # um Postgres descartável e uma IA falsa (ARCHITECTURE §28). Pega o que o
+  # teste unitário não alcança: clique que não chega ao botão, tela que não
+  # atualiza depois de salvar, ação que quebra só montada no app.
+  e2e:
+    name: Ponta a ponta (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: main
+        options: >-
+          --health-cmd "pg_isready -U postgres -d main"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+
+    # As mesmas variáveis de `playwright.config.ts`. Nenhuma é segredo: banco
+    # descartável, IA falsa, e e-mail e Discord desligados de propósito.
+    env:
+      NEON_PROXY_LOCAL: http://db.localtest.me:4444/sql
+      DATABASE_URL: postgres://postgres:postgres@db.localtest.me:5432/main
+      AUTH_SECRET: e2e-secret-com-mais-de-trinta-e-dois-caracteres
+      AUTH_TRUST_HOST: "true"
+      ADMIN_EMAIL: admin@e2e.example.com
+      IA_API_KEY: falsa
+      IA_BASE_URL: http://localhost:4010/v1
+      IA_MODELO: falso
+      IA_AVISO_API_KEY: falsa
+      IA_AVISO_BASE_URL: http://localhost:4010/v1
+      IA_AVISO_MODELO: falso
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # O app fala com o banco pelo protocolo HTTP do Neon. Este tradutor fica
+      # na frente do Postgres e responde nesse protocolo. Sobe depois do
+      # banco, e não como serviço, porque ele consulta o banco ao iniciar e
+      # sairia se o Postgres ainda não estivesse de pé. Imagem fixada pelo
+      # digest: uma versão nova não muda o CI sem passar por aqui.
+      - name: Tradutor HTTP do Neon
+        run: |
+          docker run -d --name neon-proxy \
+            --network ${{ job.services.postgres.network }} \
+            -e PG_CONNECTION_STRING=postgres://postgres:postgres@postgres:5432/main \
+            -p 4444:4444 \
+            ghcr.io/timowilhelm/local-neon-http-proxy@sha256:cd2ae14edf2feafbc3330492de5c80506f77274c3bd013154cdef697bdeb768a
+          for i in $(seq 1 30); do
+            curl -s -o /dev/null http://db.localtest.me:4444/sql && exit 0
+            sleep 1
+          done
+          docker logs neon-proxy
+          exit 1
+
+      - name: Banco (migrações e contas de teste)
+        run: npm run e2e:preparar
+
+      - name: Navegador
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      - name: Testes
+        run: npm run e2e
+
+      - name: Relatório em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

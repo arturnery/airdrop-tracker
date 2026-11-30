@@ -60,8 +60,15 @@ export function CascaApp({
         <aside className="bg-sidebar border-border sticky top-0 z-40 border-b lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-b-0">
           {/* `min-w-0` aqui e no menu: no celular, a fileira de ícones rola
               dentro dela mesma. Sem isso, cada área nova no menu alargava a
-              página inteira e a tela rolava para o lado. */}
-          <div className="flex min-w-0 items-center justify-between gap-2 lg:block">
+              página inteira e a tela rolava para o lado.
+
+              No computador, o menu rola por dentro (`lg:flex-1 lg:min-h-0
+              lg:overflow-y-auto`) e o rodapé fica fixo embaixo. A barra é
+              `sticky` com a altura da tela: sem essa rolagem, o que passava da
+              altura (Ajuda, Novidades, Sair) ficava fora da tela e fora de
+              alcance numa tela de notebook, e rolar a página não trazia de
+              volta. Achado pelo teste de ponta a ponta, na janela de 720 px. */}
+          <div className="flex min-w-0 items-center justify-between gap-2 lg:block lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
             <div className="min-w-0 shrink-0 px-3 py-4 lg:px-3">
               <div
                 className={cn(
@@ -137,7 +144,7 @@ export function CascaApp({
             />
           </div>
 
-          <div className="mt-auto hidden lg:block">
+          <div className="mt-auto hidden shrink-0 lg:block">
             <RodapeLateral recolhida={recolhida} novidadesNaoVistas={novidadesNaoVistas} />
           </div>
         </aside>

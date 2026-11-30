@@ -57,6 +57,11 @@ export const changelog: Versao[] = [
         texto:
           "Aviso com IA aceita o link do post do X: o texto vem do próprio X, sem precisar copiar. Depois de montado, dá para pedir ajustes à IA, como \"encurta o resumo\", antes de publicar.",
       },
+      {
+        tipo: "correcao",
+        texto:
+          "Em telas de notebook, o fim da barra lateral (Ajuda, Novidades e Sair) ficava fora da tela. Agora o menu rola por dentro e esses botões ficam sempre visíveis.",
+      },
     ],
   },
   {

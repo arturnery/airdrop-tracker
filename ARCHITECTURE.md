@@ -2264,3 +2264,30 @@ de envio: não exige DNS do domínio, e o volume fica muito abaixo do limite de 
   pessoa digitou.
 - Recusa não manda e-mail. A senha temporária continua sem ir por e-mail.
 
+## 28. Testes de ponta a ponta
+
+Os defeitos que mais escaparam foram de ligação, não de cálculo: clique roubado por um elemento
+do gráfico, diálogo que fechava antes de a tela atualizar, botão fora de alcance. Teste unitário
+não vê nada disso. `e2e/` roda o app de verdade (`next start`) num Chrome de verdade, pelo
+Playwright, em cada push e pull request (job `e2e` em `.github/workflows/ci.yml`).
+
+**Banco.** O app fala com o Neon pelo protocolo HTTP dele (`drizzle-orm/neon-http`), que um
+Postgres comum não entende. No CI, um Postgres descartável recebe na frente a imagem
+`local-neon-http-proxy` (fixada por digest), que responde nesse protocolo. `NEON_PROXY_LOCAL`
+diz ao driver onde ela está (`lib/neon-local.ts`); sem a variável nada muda, e com ela o app
+recusa subir na Vercel. O tradutor sobe como passo depois do banco, e não como serviço, porque
+consulta o banco ao iniciar. `e2e/preparar.ts` aplica as migrações e cria as duas contas de
+teste, e recusa qualquer banco que não seja local: as senhas estão no código.
+
+**IA.** `e2e/ia-falsa.mjs` responde no formato da OpenAI, sem chave nem cota, com um aviso
+montado do anúncio e, num ajuste, o aviso com o resumo trocado. O que se testa é o caminho da
+tela ao banco; a qualidade do texto é assunto dos testes de `lib/interpretar-aviso`.
+
+**Dados.** Um worker só, e cada teste cria o que usa com nome único, sem depender de ordem nem
+de limpeza. E-mail e Discord vão desligados (variáveis vazias), para um teste nunca mandar
+mensagem de verdade.
+
+**Esperas.** O tradutor deixa o banco mais lento que o Neon, então as asserções esperam até
+10 s. Um teste que só passa com espera curta vira instável no CI; quando um ficou instável (o
+guia de estilo), a causa era da tela, não do teste: a regra apagada continuava visível até a
+página recarregar, e a correção foi mostrar a confirmação do servidor na hora.

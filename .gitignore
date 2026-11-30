@@ -48,3 +48,8 @@ roteiro-video.md
 
 # cópias de segurança: dados reais, nunca versionados
 backups/
+
+# Testes de ponta a ponta (Playwright)
+/test-results/
+/playwright-report/
+/blob-report/

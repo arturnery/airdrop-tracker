@@ -18,6 +18,19 @@ export function GuiaEstiloAviso({ regras, avisosDaIA }: { regras: RegraEstilo[];
   const [nova, setNova] = useState("");
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  /*
+   * O que o servidor já confirmou e a lista ainda não mostra: a lista vem da
+   * página, que só recarrega depois (`router.refresh`). Sem isto, o giro do
+   * botão parava e a regra apagada continuava ali por segundos, como se o
+   * clique não tivesse feito nada (achado pelo teste de ponta a ponta).
+   */
+  const [apagadas, setApagadas] = useState<Set<string>>(new Set());
+  const [incluidas, setIncluidas] = useState<string[]>([]);
+  const textos = new Set(regras.map((r) => r.texto));
+  const visiveis: (RegraEstilo & { pendente?: boolean })[] = [
+    ...regras.filter((r) => !apagadas.has(r.id)),
+    ...incluidas.filter((t) => !textos.has(t)).map((t) => ({ id: `nova:${t}`, texto: t, pendente: true })),
+  ];
 
   async function rodar(chave: string, acao: () => Promise<Record<string, string> | null>, aoDarCerto?: () => void) {
     setErro(null);
@@ -51,29 +64,35 @@ export function GuiaEstiloAviso({ regras, avisosDaIA }: { regras: RegraEstilo[];
           </DialogDescription>
         </DialogHeader>
 
-        {regras.length === 0 ? (
+        {visiveis.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             Nenhuma regra ainda. Escreva uma abaixo, ou comente ao avaliar um rascunho.
           </p>
         ) : (
           <ul className="divide-border max-h-72 divide-y overflow-y-auto rounded-md border">
-            {regras.map((r) => (
+            {visiveis.map((r) => (
               <li key={r.id} className="flex items-start gap-2 px-3 py-2 text-sm">
                 <span className="min-w-0 flex-1 break-words">{r.texto}</span>
-                <button
-                  type="button"
-                  aria-label={`Apagar a regra: ${r.texto}`}
-                  title="Apagar regra"
-                  disabled={ocupado !== null}
-                  onClick={() => rodar(r.id, () => acoes.excluirRegraEstilo(r.id))}
-                  className="text-muted-foreground hover:text-negative hover:bg-accent focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
-                >
-                  {ocupado === r.id ? (
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <X className="size-4" aria-hidden="true" />
-                  )}
-                </button>
+                {r.pendente ? (
+                  <Loader2 className="text-muted-foreground mt-1.5 size-4 shrink-0 animate-spin" aria-label="Salvando" />
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`Apagar a regra: ${r.texto}`}
+                    title="Apagar regra"
+                    disabled={ocupado !== null}
+                    onClick={() =>
+                      rodar(r.id, () => acoes.excluirRegraEstilo(r.id), () => setApagadas((a) => new Set(a).add(r.id)))
+                    }
+                    className="text-muted-foreground hover:text-negative hover:bg-accent focus-visible:ring-ring inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+                  >
+                    {ocupado === r.id ? (
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <X className="size-4" aria-hidden="true" />
+                    )}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -83,7 +102,11 @@ export function GuiaEstiloAviso({ regras, avisosDaIA }: { regras: RegraEstilo[];
           className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            void rodar("nova", () => acoes.adicionarRegraEstilo({ texto: nova }), () => setNova(""));
+            const texto = nova.trim();
+            void rodar("nova", () => acoes.adicionarRegraEstilo({ texto }), () => {
+              setNova("");
+              setIncluidas((i) => [...i, texto]);
+            });
           }}
         >
           <label className="min-w-0 flex-1">

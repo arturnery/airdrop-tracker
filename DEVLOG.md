@@ -3989,3 +3989,22 @@ O ajuste por conversa reaproveita a conferência contra invenção, com uma dife
 que quem publica escreveu também é fonte. Sem isso, pedir "encurta o resumo" apagaria um link
 digitado à mão no formulário, porque ele não estava no anúncio. O teste dessa regra foi conferido
 com a regra desligada, e falha.
+
+## Marco 72: Testes de ponta a ponta no CI
+
+A recomendação de cobrir os fluxos no navegador estava guardada desde outubro, depois de um mês
+em que os bugs foram todos de ligação. O obstáculo era o banco: o driver HTTP do Neon não fala
+com um Postgres comum, e usar um branch do Neon no CI pediria segredo e daria ao CI acesso a um
+banco real. A saída foi um tradutor do protocolo do Neon na frente de um Postgres descartável,
+ativado por uma variável que o app recusa na Vercel. Assim o código de produção roda igual, sem
+um driver só para teste.
+
+O primeiro uso pagou o trabalho. O teste de sair não conseguia clicar no botão: na janela de
+720 px de altura, a barra lateral (fixa no topo) cortava o rodapé, e "Ajuda", "Novidades" e
+"Sair" ficavam fora da tela e fora de alcance, porque rolar a página não move uma barra fixa.
+Quem usa notebook vivia isso. Agora o menu rola por dentro e o rodapé fica sempre visível.
+
+Um segundo achado veio de um teste instável: a regra apagada no guia da IA continuava na lista
+por segundos, até a página recarregar. Em vez de aumentar a espera do teste, a tela passou a
+tirar a regra assim que o servidor confirma. A simulação do CI do zero (banco novo, servidores
+subindo pela configuração) passou duas vezes seguidas, sem instabilidade.

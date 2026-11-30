@@ -642,6 +642,7 @@ npm test              # 543 testes
 npm run test:watch    # modo observação
 npm run check         # typecheck sem emitir
 npm run lint
+npm run e2e           # ponta a ponta (Playwright), com o banco de teste de pé
 ```
 
 As quatro verificações mais o build rodam sozinhas no GitHub Actions a cada push e a cada
@@ -654,8 +655,25 @@ Os testes cobrem o que quebra em silêncio: aritmética monetária e de pontos, 
 financeira, seletores, mutações, regras de validação, o alvo de ocorrências das tarefas e a
 integração com LLM (conferência da resposta e disputa entre provedores, com `fetch`
 simulado).
-Componentes de interface não têm teste automatizado, o que é uma lacuna consciente e está
-no roadmap.
+Os testes de ponta a ponta ([`e2e/`](e2e/)) usam o app de verdade num Chrome de verdade:
+login, cadastro de conta e projeto até o depósito aparecer no capital, o "Aviso com IA" com
+ajuste, avaliação e publicação, e o membro comum sem as ferramentas de quem publica. Rodam no
+CI contra um Postgres descartável, com um tradutor do protocolo HTTP do Neon na frente, e
+contra uma IA falsa, sem chave nem cota. O primeiro uso já achou um defeito real: em telas de
+notebook, a barra lateral cortava o botão de sair.
+
+Para rodar localmente (Docker):
+
+```bash
+docker network create e2e
+docker run -d --name e2e-pg --network e2e -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=main postgres:17.6
+docker run -d --name e2e-neon --network e2e -p 4444:4444 \
+  -e PG_CONNECTION_STRING=postgres://postgres:postgres@e2e-pg:5432/main \
+  ghcr.io/timowilhelm/local-neon-http-proxy@sha256:cd2ae14edf2feafbc3330492de5c80506f77274c3bd013154cdef697bdeb768a
+export NEON_PROXY_LOCAL=http://db.localtest.me:4444/sql
+export DATABASE_URL=postgres://postgres:postgres@db.localtest.me:5432/main
+npm run e2e:preparar && npm run build && npm run e2e
+```
 
 Vários testes existem porque um bug aconteceu, e ficam como especificação executável do
 caso. Exemplos: o parser recusando `"1.2.3,4,5"`, a decisão documentada de tratar `"10.005"`
@@ -720,7 +738,7 @@ tests/            Vitest
       de lançamento. É o número que diria se uma troca de modelo melhorou ou piorou, em vez
       de impressão
 - [ ] **Permissão do professor** para publicar operações, no lugar da exigência de admin
-- [ ] Testes de componente e um teste de ponta a ponta do fluxo de lançamento
+- [x] Testes de ponta a ponta no CI (login, lançamento, avisos com IA)
 - [ ] Alternância entre tema claro e escuro (o tema claro já existe, falta o controle)
 - [ ] Criar o vínculo projeto×conta junto com o projeto, em vez de no primeiro lançamento
 
