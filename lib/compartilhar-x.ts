@@ -69,7 +69,7 @@ const pontos = (valor: Points) => formatPoints(valor);
  * entrar na comunidade, que é o único caminho de acesso a ela.
  */
 const rodape = () =>
-  `Acompanho meus airdrops pela ferramenta da comunidade Level Cripto Pro (@${PERFIL_DA_COMUNIDADE}).\n` +
+  `Acompanho meus airdrops pelo Level Pro, da comunidade Level Cripto Pro (@${PERFIL_DA_COMUNIDADE}).\n` +
   `Quer fazer parte? Entra aqui: ${SITE_DA_COMUNIDADE}`;
 
 /**

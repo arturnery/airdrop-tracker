@@ -71,7 +71,7 @@ export function AuthForm({
       <div className="flex flex-col items-center text-center">
         <Image
           src="/android-chrome-192x192.png"
-          alt="LVL"
+          alt="Level Pro"
           width={56}
           height={56}
           priority

@@ -107,7 +107,7 @@ export function CascaApp({
                     className="shrink-0 rounded-md"
                   />
                   <span className={cn("truncate", recolhida && "lg:hidden")}>
-                    Level Cripto
+                    Level Pro
                   </span>
                 </Link>
                 <BotaoRecolher />

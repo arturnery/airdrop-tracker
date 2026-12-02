@@ -38,7 +38,7 @@ export async function enviarEmail(msg: MensagemDeEmail): Promise<EnvioDeEmail> {
 
   try {
     const info = await transporte.sendMail({
-      from: { name: "Level Cripto", address: env.GMAIL_USUARIO },
+      from: { name: "Level Pro", address: env.GMAIL_USUARIO },
       to: msg.para,
       subject: msg.assunto,
       text: msg.texto,

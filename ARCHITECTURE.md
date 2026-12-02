@@ -1025,7 +1025,7 @@ isso a confirmação diz o que se perde, em vez de perguntar "tem certeza?".
 
 ## 14.8. Cores: a marca não substitui o significado
 
-O produto é **LVL Airdrops**, ligado à marca do cliente, cuja identidade é azul. O sistema
+O produto é **Level Pro** (antes LVL Airdrops), ligado à marca do cliente, cuja identidade é azul. O sistema
 usa verde como cor primária desde o começo. As duas convivem com papéis separados, e a
 separação é a decisão:
 

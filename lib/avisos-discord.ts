@@ -53,7 +53,7 @@ export function montarMensagemAvisoDiscord(aviso: AvisoParaDiscord, siteUrl: str
   ];
 
   return {
-    username: "Avisos Level Cripto",
+    username: "Avisos Level Pro",
     content: aviso.projeto ? caber(`Novo aviso: ${aviso.projeto} 🪂`, 2000) : "Novo aviso 🪂",
     allowed_mentions: { parse: [] as string[] },
     embeds: [

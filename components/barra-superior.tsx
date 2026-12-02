@@ -22,7 +22,7 @@ export function BarraSuperior({ membrosPendentes = 0 }: { membrosPendentes?: num
 
   return (
     <div className="border-border bg-sidebar/60 sticky top-0 z-30 flex items-center justify-between border-b px-6 py-3 backdrop-blur-sm lg:px-10">
-      <span className="text-sm font-medium">{pagina?.rotulo ?? "Level Cripto"}</span>
+      <span className="text-sm font-medium">{pagina?.rotulo ?? "Level Pro"}</span>
       {membrosPendentes > 0 ? (
         <Link
           href="/membros"

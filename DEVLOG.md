@@ -4008,3 +4008,13 @@ Um segundo achado veio de um teste instável: a regra apagada no guia da IA cont
 por segundos, até a página recarregar. Em vez de aumentar a espera do teste, a tela passou a
 tirar a regra assim que o servidor confirma. A simulação do CI do zero (banco novo, servidores
 subindo pela configuração) passou duas vezes seguidas, sem instabilidade.
+
+## Marco 73: O nome passa a ser Level Pro
+
+A pedido do cliente, a ferramenta passou a se chamar Level Pro, no lugar de "LVL Airdrops" na aba
+e de "Level Cripto" no topo do menu. A troca separou duas coisas que o texto misturava: o nome
+da ferramenta e o da comunidade. Mudou o que fala da ferramenta (menu, aba, tela de entrada,
+remetente e texto do e-mail de aprovação, nome do bot de avisos no Discord). Ficou o que fala da
+comunidade: o perfil @LevelCripto, o site levelcripto.com.br, o calendário de lives e o convite
+"comunidade Level Cripto Pro" nos posts do X, porque são da marca do cliente, não da ferramenta.
+As entradas antigas do changelog também ficaram como estavam: são histórico.

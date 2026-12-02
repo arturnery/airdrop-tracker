@@ -21,7 +21,7 @@ const crimson = Crimson_Text({
 /**
  * O título da aba é o mesmo em toda tela, e é assim de propósito.
  *
- * Cada página já declarou o próprio ("Perfil · LVL Airdrops"), e foi retirado:
+ * Cada página já declarou o próprio ("Perfil · Level Pro"), e foi retirado:
  * a tela em que a pessoa está ela já enxerga, e repetir isso na aba só afasta o
  * nome do produto do começo do texto, que é a parte que sobrevive quando a aba
  * encolhe. **Não recriar `metadata` nas páginas**, ou o prefixo volta uma a uma.
@@ -31,7 +31,7 @@ const crimson = Crimson_Text({
  * Aceito, porque nenhuma das duas é a forma como este sistema é usado.
  */
 export const metadata: Metadata = {
-  title: "LVL Airdrops",
+  title: "Level Pro",
   description: "Controle de farming de airdrops: capital, tarefas e resultado.",
   /*
    * `app/favicon.ico` já é servido pela convenção do App Router. Os demais
@@ -46,7 +46,7 @@ export const metadata: Metadata = {
     ],
     apple: "/apple-touch-icon.png",
   },
-  applicationName: "LVL Airdrops",
+  applicationName: "Level Pro",
 };
 
 export default async function RootLayout({

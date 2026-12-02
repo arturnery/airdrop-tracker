@@ -62,6 +62,10 @@ export const changelog: Versao[] = [
         texto:
           "Em telas de notebook, o fim da barra lateral (Ajuda, Novidades e Sair) ficava fora da tela. Agora o menu rola por dentro e esses botões ficam sempre visíveis.",
       },
+      {
+        tipo: "melhoria",
+        texto: "A ferramenta agora se chama Level Pro: no menu, na aba do navegador e nos e-mails de acesso.",
+      },
     ],
   },
   {
