@@ -1870,6 +1870,13 @@ Cada tarefa tem os seus modelos (`lib/alvos-ia.ts`), e trocar um é mudar uma va
 | Ler print de operação | só os Gemini | os únicos que leem imagem |
 | Montar aviso (anúncio) | `IA_AVISO_*`, ou o 2º provedor | só texto; o Gemini fica reservado aos prints |
 
+Os modelos de `IA_AVISO_*` são **exclusivos** dos avisos (`lib/escolher-alvos.ts`): saem de
+qualquer outra tarefa, mesmo quando um deles é também o `IA2_MODELO`. Era o caso: o nemotron
+corria como 3º competidor do "Lançar com IA". Pedido de quem publica, para a IA dos avisos
+ficar só nesse assunto. Na prática o lançamento fica com os dois Gemini; o modelo em si não
+aprende entre chamadas (cada pedido leva a própria memória), então a separação é de uso e de
+cota, não de treino.
+
 Os avisos usam dois modelos grátis do OpenRouter em disputa (`nemotron-3.5-super-vl` e
 `flint-v1.0`). Modelo grátis sai do ar sem aviso: o `nemotron-3-super`, que era o 2º
 provedor do lançamento, passou a responder 404 e a disputa escondeu a falha, porque o Gemini
@@ -2221,7 +2228,15 @@ aprende pelo que entra no pedido (`montarMensagensAviso` com `MemoriaDaIA`, mont
   ficam de fora: são fatos do anúncio, não jeito de escrever.
 - `regras_estilo_aviso` é o guia de estilo, com teto de 40 regras porque cada uma entra em todo
   pedido. Nasce do comentário ao avaliar um rascunho (👍/👎 no formulário de conferência) ou é
-  escrita no diálogo "Guia da IA", onde também se apaga.
+  escrita no diálogo "Treinar a IA" (aba Regras), onde também se apaga.
+- `referencias_aviso` guarda avisos de fora que quem publica gosta (de outra comunidade, de
+  outro projeto), colados inteiros na aba Referências do mesmo diálogo, com o porquê opcional
+  ("alerta curto no topo"). As 4 mais recentes vão no sistema, cortadas em 1.200 caracteres,
+  com a ordem de copiar o tom e a estrutura e **nunca** os fatos. Não entram como par de
+  pergunta e resposta, como os exemplos: lá o anúncio e o aviso são do mesmo caso, aqui não há
+  anúncio, e um par inventado ensinaria a IA a tirar fatos de onde não vieram. A conferência
+  contra invenção pega um link que escape de uma referência, porque ele não está no anúncio.
+  Teto de 30 guardadas.
 
 As regras e as correções vão no sistema **depois** das regras fixas e com a ressalva de que não
 valem acima delas: nenhuma regra de estilo autoriza inventar link. A conferência contra invenção

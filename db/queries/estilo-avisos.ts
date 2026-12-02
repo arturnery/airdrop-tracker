@@ -4,7 +4,7 @@ import { asc, count, desc, eq, isNotNull } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { correcoesEntre, type MemoriaDaIA, type ValoresAviso } from "@/lib/interpretar-aviso";
+import { correcoesEntre, REFERENCIAS_NO_PEDIDO, type MemoriaDaIA, type ValoresAviso } from "@/lib/interpretar-aviso";
 
 /**
  * O que a IA dos avisos aprendeu com quem publica (ARCHITECTURE §24): as
@@ -19,7 +19,23 @@ const MAX_CORRECOES = 8;
 /** Teto do guia: cada regra entra em todo pedido, e o contexto do modelo é finito. */
 export const MAX_REGRAS = 40;
 
+/** Quantas referências (avisos de fora que agradam) cabem guardadas. */
+export const MAX_REFERENCIAS = 30;
+
 export type RegraEstilo = { id: string; texto: string };
+export type ReferenciaAviso = { id: string; texto: string; observacao: string | null };
+
+/** Mais recente primeiro: é a ordem da tela e a de quem entra no pedido. */
+export async function listarReferenciasAviso(): Promise<ReferenciaAviso[]> {
+  return db
+    .select({
+      id: schema.referenciasAviso.id,
+      texto: schema.referenciasAviso.texto,
+      observacao: schema.referenciasAviso.observacao,
+    })
+    .from(schema.referenciasAviso)
+    .orderBy(desc(schema.referenciasAviso.criadoEm));
+}
 
 export async function listarRegrasEstilo(): Promise<RegraEstilo[]> {
   return db
@@ -60,8 +76,13 @@ const comoValores = (a: typeof schema.avisos.$inferSelect): ValoresAviso => ({
  * avaliado como ruim não vira exemplo, mas a correção dele conta.
  */
 export async function memoriaDaIADeAvisos(): Promise<MemoriaDaIA> {
-  const [regras, recentes] = await Promise.all([
+  const [regras, referencias, recentes] = await Promise.all([
     listarRegrasEstilo(),
+    db
+      .select({ texto: schema.referenciasAviso.texto, observacao: schema.referenciasAviso.observacao })
+      .from(schema.referenciasAviso)
+      .orderBy(desc(schema.referenciasAviso.criadoEm))
+      .limit(REFERENCIAS_NO_PEDIDO),
     db
       .select({ rascunho: schema.rascunhosAviso, aviso: schema.avisos })
       .from(schema.rascunhosAviso)
@@ -80,5 +101,5 @@ export async function memoriaDaIADeAvisos(): Promise<MemoriaDaIA> {
     .flatMap((r) => correcoesEntre(r.rascunho.sugestao as Partial<ValoresAviso>, comoValores(r.aviso)))
     .slice(0, MAX_CORRECOES);
 
-  return { regras: regras.map((r) => r.texto), exemplos, correcoes };
+  return { regras: regras.map((r) => r.texto), exemplos, correcoes, referencias };
 }

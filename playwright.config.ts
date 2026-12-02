@@ -29,7 +29,7 @@ export const AMBIENTE_E2E = {
   IA2_MODELO: "",
   IA_AVISO_API_KEY: "falsa",
   IA_AVISO_BASE_URL: "http://localhost:4010/v1",
-  IA_AVISO_MODELO: "falso",
+  IA_AVISO_MODELO: "falso-avisos", // outro nome: o modelo dos avisos sai das outras tarefas
   IA_AVISO_MODELO_RESERVA: "",
   GMAIL_USUARIO: "",
   GMAIL_SENHA_APP: "",

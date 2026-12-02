@@ -99,6 +99,8 @@ type Acoes = {
   avaliarRascunho: Acao<[unknown]>;
   adicionarRegraEstilo: Acao<[unknown]>;
   excluirRegraEstilo: Acao<[string]>;
+  adicionarReferenciaAviso: Acao<[unknown]>;
+  excluirReferenciaAviso: Acao<[string]>;
   entrarNaOperacao: Acao<[unknown]>;
   sairDaOperacao: Acao<[string]>;
   publicarAviso: Acao<[unknown, string?]>;
@@ -277,6 +279,8 @@ export function DataProvider({
       avaliarRascunho: envolver(Avisos.avaliarRascunho),
       adicionarRegraEstilo: envolver(Avisos.adicionarRegraEstilo),
       excluirRegraEstilo: envolver(Avisos.excluirRegraEstilo),
+      adicionarReferenciaAviso: envolver(Avisos.adicionarReferenciaAviso),
+      excluirReferenciaAviso: envolver(Avisos.excluirReferenciaAviso),
     }),
     [envolver, alternarTarefa],
   );

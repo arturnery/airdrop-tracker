@@ -1048,6 +1048,20 @@ export const regrasEstiloAviso = pgTable("regras_estilo_aviso", {
 });
 
 /**
+ * Avisos de fora que quem publica gosta (de outra comunidade, de outro
+ * projeto): a IA lê os mais recentes como referência de tom e estrutura.
+ * `observacao` é o porquê ("gosto do alerta curto no topo"), que ensina mais
+ * que o texto sozinho.
+ */
+export const referenciasAviso = pgTable("referencias_aviso", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  texto: text("texto").notNull(),
+  observacao: text("observacao"),
+  criadoPor: uuid("criado_por").references(() => users.id, { onDelete: "set null" }),
+  criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * A saúde de cada modelo de IA: quando respondeu bem pela última vez e, se
  * está falhando, desde quando e com qual erro (ARCHITECTURE §18.9).
  *

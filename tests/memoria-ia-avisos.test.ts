@@ -115,3 +115,45 @@ describe("valoresComoResposta", () => {
     expect(lido?.valores.link).toBe(publicado.link);
   });
 });
+
+describe("referências de avisos que agradam", () => {
+  const ref = {
+    texto: "🚨 Projeto Exemplo abriu o claim. Passo 1: conecte a carteira em https://exemplo.example. Prazo 10/01.",
+    observacao: "alerta curto no topo e passos numerados",
+  };
+
+  it("entram no sistema com o porquê e a proibição de usar os fatos delas", () => {
+    const m = montarMensagensAviso("Anúncio novo", "2026-12-02", { regras: [], exemplos: [], correcoes: [], referencias: [ref] });
+    const sistema = m[0]!.content;
+    expect(sistema).toContain("Avisos de referência que quem publica gosta");
+    expect(sistema).toContain("NUNCA use os fatos deles");
+    expect(sistema).toContain("o que agrada: alerta curto no topo e passos numerados");
+    expect(sistema).toContain("Projeto Exemplo abriu o claim");
+    // Referência não é exemplo de conversa: não vira par pergunta/resposta.
+    expect(m.map((x) => x.role)).toEqual(["system", "user"]);
+  });
+
+  it("referência longa é cortada e referência vazia não entra", () => {
+    const longa = { texto: "a".repeat(5000) };
+    const m = montarMensagensAviso("Anúncio novo", "2026-12-02", {
+      regras: [],
+      exemplos: [],
+      correcoes: [],
+      referencias: [longa, { texto: "   " }],
+    });
+    const sistema = m[0]!.content;
+    expect(sistema).toContain("--- Referência 1\n");
+    expect(sistema).not.toContain("--- Referência 2");
+    expect(sistema).not.toContain("a".repeat(1300));
+  });
+
+  it("os fatos de uma referência não passam na conferência contra invenção", () => {
+    // A referência traz um link; o anúncio novo não. O link não pode sobreviver.
+    const anuncio = "Projeto Novo lança a fase 2 de pontos para quem usar o app nesta semana. Mais detalhes em breve no perfil oficial.";
+    const r = interpretarAviso(
+      { titulo: "Projeto Novo abre a fase 2", resumo: "Fase 2 de pontos.", link: "https://exemplo.example", destaques: [] },
+      anuncio,
+    );
+    expect(r?.valores.link).toBe("");
+  });
+});

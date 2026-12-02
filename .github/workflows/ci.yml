@@ -83,7 +83,7 @@ jobs:
       IA_MODELO: falso
       IA_AVISO_API_KEY: falsa
       IA_AVISO_BASE_URL: http://localhost:4010/v1
-      IA_AVISO_MODELO: falso
+      IA_AVISO_MODELO: falso-avisos
 
     steps:
       - uses: actions/checkout@v7

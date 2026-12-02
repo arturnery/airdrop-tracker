@@ -45,19 +45,28 @@ Regras:
  * - `exemplos`: anúncios recentes e o aviso que saiu publicado deles, como
  *   pares de pergunta e resposta. É o sinal mais forte, porque o publicado já
  *   passou pela revisão;
- * - `correcoes`: o que a IA escreveu e como ficou depois de revisado.
+ * - `correcoes`: o que a IA escreveu e como ficou depois de revisado;
+ * - `referencias`: avisos de fora que quem publica gosta, com o porquê. Só
+ *   ensinam o jeito de escrever: os fatos deles nunca vão para o aviso.
  */
 export type MemoriaDaIA = {
   regras: string[];
   exemplos: { anuncio: string; publicado: ValoresAviso }[];
   correcoes: Correcao[];
+  referencias?: Referencia[];
 };
+
+export type Referencia = { texto: string; observacao?: string | null };
 
 export type Correcao = { campo: string; ia: string; publicado: string };
 
 /** Quanto de cada exemplo entra no pedido: o bastante para o tom, sem estourar o contexto. */
 const MAX_ANUNCIO_EXEMPLO = 1500;
 const MAX_CORRECAO = 300;
+/** Quanto de cada referência entra no pedido. */
+export const MAX_REFERENCIA_NO_PEDIDO = 1200;
+/** Quantas referências (as mais recentes) entram em cada pedido: cada uma pesa no contexto. */
+export const REFERENCIAS_NO_PEDIDO = 4;
 
 /** Os campos que dizem o estilo; link, prazo e @ são fatos, não jeito de escrever. */
 const CAMPOS_DE_ESTILO: { chave: keyof ValoresAviso; nome: string }[] = [
@@ -121,6 +130,16 @@ export function montarMensagensAviso(anuncio: string, hoje: string, memoria?: Me
     sistema += `\n\nCorreções que quem publica fez em avisos anteriores (evite repetir o que foi corrigido):\n${correcoes
       .map((c) => `- ${c.campo}: a IA escreveu "${c.ia}"; foi publicado "${c.publicado}"`)
       .join("\n")}`;
+  }
+
+  const referencias = (memoria?.referencias ?? []).filter((r) => r.texto.trim());
+  if (referencias.length > 0) {
+    sistema += `\n\nAvisos de referência que quem publica gosta. Copie o tom, a estrutura e o tamanho; NUNCA use os fatos deles (nomes, números, links, @, datas), que não têm relação com o anúncio novo:\n${referencias
+      .map((r, i) => {
+        const porque = normalizar(r.observacao);
+        return `--- Referência ${i + 1}${porque ? ` (o que agrada: ${cortar(porque, MAX_CORRECAO)})` : ""}\n${cortar(r.texto.trim(), MAX_REFERENCIA_NO_PEDIDO)}`;
+      })
+      .join("\n")}\n--- Fim das referências`;
   }
 
   const exemplos = memoria?.exemplos ?? [];

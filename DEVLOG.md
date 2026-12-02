@@ -4031,3 +4031,24 @@ segunda rodada, e a tela pedia para escrever o pedido de outro jeito. Agora corp
 que não é JSON é falha passageira: os modelos ganham a segunda rodada e, se ela também falhar, a
 mensagem é a de IA sobrecarregada. O log passou a mostrar o começo do corpo, para a próxima falha
 dizer o que chegou. Dois testes novos simulam o corpo só com espaços; com o código antigo, falham.
+
+## Marco 75: Referências para treinar a IA, e a IA dos avisos só para avisos
+
+Dois pedidos de quem publica. O primeiro: um lugar para "jogar conteúdos que gosto" e a IA ir
+refinando. O diálogo "Guia da IA" virou "Treinar a IA", com duas abas: Regras (o que já
+existia) e Referências, onde se cola um aviso de fora inteiro e, opcional, o que agrada nele.
+
+A decisão foi onde pôr a referência no pedido. Os exemplos que já existiam entram como conversa
+anterior (anúncio, aviso publicado), porque os dois são do mesmo caso. Uma referência não tem
+anúncio; inventar um par ensinaria a IA a tirar fatos de um texto que não é o anúncio. Então
+ela vai no sistema, cortada, com a ordem de copiar tom e estrutura e nunca fatos, e a
+conferência contra invenção continua sendo a rede: um link que escape de uma referência não
+está no anúncio e cai. Só as 4 mais recentes entram, porque cada uma pesa no contexto; a tela
+marca as que ficaram de fora. Os nomes "aprendizado reforçado" e "treinar" são da tela: o
+modelo não muda, o que muda é o que vai junto em cada pedido.
+
+O segundo: a IA dos avisos não devia atender outros assuntos. Atendia: o `IA2_MODELO` e o
+`IA_AVISO_MODELO` eram o mesmo nemotron, e ele corria no "Lançar com IA". A escolha dos modelos
+saiu para `lib/escolher-alvos.ts`, sem ler o ambiente, e os modelos dos avisos passaram a ser
+excluídos das outras tarefas. Com isso a regra ganhou teste; tirar o filtro faz o teste falhar.
+O E2E usava o mesmo nome falso para as duas tarefas e passou a usar `falso-avisos`.

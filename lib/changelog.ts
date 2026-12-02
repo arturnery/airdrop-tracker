@@ -53,6 +53,15 @@ export const changelog: Versao[] = [
     data: "2026-12-02",
     mudancas: [
       {
+        tipo: "novidade",
+        texto:
+          "Treinar a IA dos avisos: além das regras, agora dá para colar avisos de que você gostou, de qualquer projeto ou comunidade, e dizer o que agrada neles. A IA copia o jeito de escrever nos próximos avisos, nunca os fatos.",
+      },
+      {
+        tipo: "melhoria",
+        texto: "A IA dos avisos agora é só dos avisos: o Lançar com IA usa outras, e uma não interfere na outra.",
+      },
+      {
         tipo: "correcao",
         texto:
           "Pedir ajuste ao Aviso com IA às vezes dava erro e mandava reescrever o pedido, quando o problema era a IA gratuita falhar no meio da resposta. Agora o sistema tenta de novo sozinho e, se a IA estiver mesmo fora, diz isso.",

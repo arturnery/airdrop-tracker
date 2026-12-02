@@ -1,6 +1,6 @@
 import { AvisosView } from "@/components/views/avisos-view";
 import { listarAvisos } from "@/db/queries/avisos";
-import { contarAvisosDaIA, listarRegrasEstilo } from "@/db/queries/estilo-avisos";
+import { contarAvisosDaIA, listarReferenciasAviso, listarRegrasEstilo } from "@/db/queries/estilo-avisos";
 import { exigirSessao } from "@/lib/auth";
 import { env } from "@/lib/env";
 
@@ -11,14 +11,14 @@ export default async function AvisosPage() {
   // O guia da IA é de quem publica: membro não recebe nem a lista.
   const [avisos, guia] = await Promise.all([
     listarAvisos("airdrops"),
-    ehAdmin ? Promise.all([listarRegrasEstilo(), contarAvisosDaIA()]) : null,
+    ehAdmin ? Promise.all([listarRegrasEstilo(), contarAvisosDaIA(), listarReferenciasAviso()]) : null,
   ]);
   return (
     <AvisosView
       avisos={avisos}
       ehAdmin={ehAdmin}
       discordConfigurado={Boolean(env.DISCORD_WEBHOOK_AVISOS)}
-      guiaDaIA={guia ? { regras: guia[0], avisosDaIA: guia[1] } : undefined}
+      guiaDaIA={guia ? { regras: guia[0], avisosDaIA: guia[1], referencias: guia[2] } : undefined}
     />
   );
 }

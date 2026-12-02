@@ -44,6 +44,7 @@ export const TABELAS = [
   "avisos",
   "rascunhos_aviso",
   "regras_estilo_aviso",
+  "referencias_aviso",
   "ia_saude",
   "configuracoes",
 ] as const;

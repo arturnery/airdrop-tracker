@@ -6,7 +6,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-336791?logo=postgresql&logoColor=white)
 ![Drizzle](https://img.shields.io/badge/Drizzle-ORM-C5F74F?logo=drizzle&logoColor=black)
 ![LLM](https://img.shields.io/badge/LLM-Gemini%20%2B%20OpenRouter-4285F4?logo=googlegemini&logoColor=white)
-![Tests](https://img.shields.io/badge/testes-545%20passando-3FB950)
+![Tests](https://img.shields.io/badge/testes-553%20passando-3FB950)
 ![License](https://img.shields.io/badge/licen%C3%A7a-MIT-3FB950)
 
 Controle financeiro para quem farma airdrops em várias carteiras ao mesmo tempo: quanto foi
@@ -585,7 +585,7 @@ cp .env.example .env.local
 | `IA_BASE_URL`, `IA_MODELO` | Endereço e modelo, no formato da OpenAI | Ex.: `https://generativelanguage.googleapis.com/v1beta/openai` e `gemini-3.5-flash-lite` |
 | `IA_MODELO_RESERVA` | Opcional: outro modelo do mesmo provedor, consultado junto | Ex.: `gemini-3.1-flash-lite` |
 | `IA2_API_KEY`, `IA2_BASE_URL`, `IA2_MODELO` | Opcional: um segundo provedor, consultado junto | Ex.: OpenRouter, `https://openrouter.ai/api/v1` |
-| `IA_AVISO_MODELO`, `IA_AVISO_MODELO_RESERVA` | Opcional: os modelos que montam os avisos (só texto); sem eles, usa o `IA2_*` | Ex.: `nvidia/nemotron-3.5-super-vl:free` e `recursive/flint-v1.0:free` |
+| `IA_AVISO_MODELO`, `IA_AVISO_MODELO_RESERVA` | Opcional: os modelos que montam os avisos (só texto), exclusivos deles: não respondem a outra tarefa; sem eles, usa o `IA2_*` | Ex.: `nvidia/nemotron-3.5-super-vl:free` e `recursive/flint-v1.0:free` |
 | `DISCORD_WEBHOOK_SINAIS` | Opcional: canal do Discord avisado a cada sinal de trade | Discord → configurações do canal → Integrações → Webhooks |
 | `DISCORD_WEBHOOK_AVISOS` | Opcional: canal do Discord onde sai cada aviso do mural | Discord → configurações do canal → Integrações → Webhooks |
 | `GMAIL_USUARIO`, `GMAIL_SENHA_APP` | Opcional: conta do Gmail que envia o e-mail de acesso liberado | Conta do Google → Segurança → Senhas de app |

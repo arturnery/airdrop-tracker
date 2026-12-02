@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { MAX_REGRAS, memoriaDaIADeAvisos } from "@/db/queries/estilo-avisos";
+import { MAX_REFERENCIAS, MAX_REGRAS, memoriaDaIADeAvisos } from "@/db/queries/estilo-avisos";
 import { reservarUsoDaIA } from "@/db/queries/uso-ia";
 import { registrarTentativa } from "@/db/queries/saude-ia";
 import { alvosDa } from "@/lib/alvos-ia";
@@ -393,6 +393,29 @@ export async function excluirRegraEstilo(id: string): Promise<ResultadoAcao> {
   return executar(z.object({ id: z.uuid("Regra inválida.") }), { id }, async (dados, userId) => {
     await exigirAdministrador(userId);
     await db.delete(schema.regrasEstiloAviso).where(eq(schema.regrasEstiloAviso.id, dados.id));
+  }, ROTAS);
+}
+
+const referenciaSchema = z.object({
+  texto: z.string().trim().min(40, "Cole o aviso inteiro, não só um trecho.").max(4000, "A referência passa de 4.000 caracteres. Cole só o aviso."),
+  observacao: z.string().trim().max(300, "Escreva o que agrada em até 300 caracteres.").optional().transform((v) => v || null),
+});
+
+export async function adicionarReferenciaAviso(entrada: unknown): Promise<ResultadoAcao> {
+  return executar(referenciaSchema, entrada, async (dados, userId) => {
+    await exigirAdministrador(userId);
+    const [total] = await db.select({ n: count() }).from(schema.referenciasAviso);
+    if ((total?.n ?? 0) >= MAX_REFERENCIAS) {
+      throw new ErroDeRegra("geral", `Já são ${MAX_REFERENCIAS} referências guardadas. Apague as que não representam mais o que você quer.`);
+    }
+    await db.insert(schema.referenciasAviso).values({ texto: dados.texto, observacao: dados.observacao, criadoPor: userId });
+  }, ROTAS);
+}
+
+export async function excluirReferenciaAviso(id: string): Promise<ResultadoAcao> {
+  return executar(z.object({ id: z.uuid("Referência inválida.") }), { id }, async (dados, userId) => {
+    await exigirAdministrador(userId);
+    await db.delete(schema.referenciasAviso).where(eq(schema.referenciasAviso.id, dados.id));
   }, ROTAS);
 }
 

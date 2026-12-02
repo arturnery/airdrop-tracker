@@ -42,17 +42,32 @@ test("admin monta o aviso com IA, ajusta, avalia e publica; membro lê sem as fe
   await membro.goto("/avisos");
   await expect(membro.getByRole("heading", { name: titulo })).toBeVisible();
   await expect(membro.getByRole("button", { name: "Aviso com IA" })).toHaveCount(0);
-  await expect(membro.getByRole("button", { name: "Guia da IA" })).toHaveCount(0);
+  await expect(membro.getByRole("button", { name: "Treinar a IA" })).toHaveCount(0);
 });
 
 test("o guia de estilo inclui e apaga regra", async ({ page }) => {
   const regra = `Regra E2E ${unico()}`;
   await entrar(page, "admin");
   await page.goto("/avisos");
-  await page.getByRole("button", { name: "Guia da IA" }).click();
+  await page.getByRole("button", { name: "Treinar a IA" }).click();
   await page.getByPlaceholder(/dia da semana/).fill(regra);
   await page.getByRole("button", { name: "Incluir" }).click();
   await expect(page.getByText(regra)).toBeVisible();
   await page.getByRole("button", { name: `Apagar a regra: ${regra}` }).click();
   await expect(page.getByText(regra)).toHaveCount(0);
+});
+
+test("treinar a IA guarda e apaga uma referência", async ({ page }) => {
+  const texto = `Referência E2E ${unico()}: o projeto abriu a fase de pontos, com passos numerados e alerta curto no topo.`;
+  await entrar(page, "admin");
+  await page.goto("/avisos");
+  await page.getByRole("button", { name: "Treinar a IA" }).click();
+  await page.getByRole("tab", { name: /Referências/ }).click();
+  await page.getByLabel("Aviso de referência").fill(texto);
+  await page.getByLabel("O que agrada nele (opcional)").fill("passos numerados");
+  await page.getByRole("button", { name: "Guardar referência" }).click();
+  await expect(page.getByText(texto)).toBeVisible();
+  await expect(page.getByText("O que agrada: passos numerados").first()).toBeVisible();
+  await page.getByRole("button", { name: `Apagar a referência: ${texto.slice(0, 60)}` }).click();
+  await expect(page.getByText(texto)).toHaveCount(0);
 });
