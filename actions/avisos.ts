@@ -11,6 +11,7 @@ import { reservarUsoDaIA } from "@/db/queries/uso-ia";
 import { registrarTentativa } from "@/db/queries/saude-ia";
 import { alvosDa } from "@/lib/alvos-ia";
 import { montarMensagemAvisoDiscord, type AvisoParaDiscord } from "@/lib/avisos-discord";
+import { enderecoPublico } from "@/lib/endereco-publico";
 import { env } from "@/lib/env";
 import { getCurrentUserId } from "@/lib/auth";
 import { dataDeHoje } from "@/lib/dates";
@@ -106,12 +107,11 @@ export async function reenviarAvisoDiscord(id: string): Promise<ResultadoAcao> {
 async function avisarNoDiscord(id: string, aviso: AvisoParaDiscord): Promise<boolean> {
   const webhook = env.DISCORD_WEBHOOK_AVISOS;
   if (!webhook) return false;
-  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   try {
     const resposta = await fetch(`${webhook}?wait=true`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(montarMensagemAvisoDiscord(aviso, host ? `https://${host}` : null)),
+      body: JSON.stringify(montarMensagemAvisoDiscord(aviso, enderecoPublico())),
       signal: AbortSignal.timeout(8_000),
     });
     if (!resposta.ok) {

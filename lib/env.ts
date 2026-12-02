@@ -85,6 +85,13 @@ const envSchema = z.object({
   /** Canal onde cada aviso publicado no mural sai também (`actions/avisos.ts`). Opcional. */
   DISCORD_WEBHOOK_AVISOS: webhookDoDiscord("DISCORD_WEBHOOK_AVISOS"),
   /*
+   * Endereço público do site, para os links que saem dele (Discord). Opcional:
+   * sem ele vale o da Vercel (`VERCEL_PROJECT_PRODUCTION_URL`), que é o
+   * domínio de produção **mais curto**, e o mais curto era o antigo
+   * lvl-airdrop, que hoje só redireciona para o level-pro-app.
+   */
+  SITE_URL: z.preprocess(vazioComoAusente, z.url("SITE_URL precisa ser um endereço, como https://exemplo.com").optional()),
+  /*
    * Conta do Gmail que envia o e-mail de "acesso liberado" (`lib/email.ts`).
    * Opcional: sem as duas, a aprovação funciona e a tela de membros avisa
    * que o e-mail não foi enviado. A senha é a "senha de app" de 16 letras do

@@ -4052,3 +4052,16 @@ O segundo: a IA dos avisos não devia atender outros assuntos. Atendia: o `IA2_M
 saiu para `lib/escolher-alvos.ts`, sem ler o ambiente, e os modelos dos avisos passaram a ser
 excluídos das outras tarefas. Com isso a regra ganhou teste; tirar o filtro faz o teste falhar.
 O E2E usava o mesmo nome falso para as duas tarefas e passou a usar `falso-avisos`.
+
+## Marco 76: Um endereço só, level-pro-app
+
+Com o nome novo veio o endereço `level-pro-app.vercel.app`. Os antigos (`lvl-airdrop` e
+`airdrop-tracker-rho`) passaram a redirecionar para ele com 308, configurado no domínio da
+Vercel e não no código: o redirecionamento vale antes de o app rodar e mantém o caminho
+(`/avisos` vai para `/avisos`). O `airdrop-tracker-rho` já redirecionava para o `lvl-airdrop`, e
+a Vercel recusa corrente de redirecionamento, então ele foi apontado direto para o novo.
+
+Os links que o site manda ao Discord vinham de `VERCEL_PROJECT_PRODUCTION_URL`, que é o domínio
+de produção mais curto, e o mais curto é o antigo. Eles passariam a sair pelo redirecionamento.
+Entrou `SITE_URL`, opcional, que tem a preferência quando existe (`lib/endereco-publico.ts`).
+O e-mail de aprovação já usava o endereço do próprio pedido e não precisou mudar.

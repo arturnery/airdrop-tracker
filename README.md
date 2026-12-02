@@ -588,6 +588,7 @@ cp .env.example .env.local
 | `IA_AVISO_MODELO`, `IA_AVISO_MODELO_RESERVA` | Opcional: os modelos que montam os avisos (só texto), exclusivos deles: não respondem a outra tarefa; sem eles, usa o `IA2_*` | Ex.: `nvidia/nemotron-3.5-super-vl:free` e `recursive/flint-v1.0:free` |
 | `DISCORD_WEBHOOK_SINAIS` | Opcional: canal do Discord avisado a cada sinal de trade | Discord → configurações do canal → Integrações → Webhooks |
 | `DISCORD_WEBHOOK_AVISOS` | Opcional: canal do Discord onde sai cada aviso do mural | Discord → configurações do canal → Integrações → Webhooks |
+| `SITE_URL` | Opcional: endereço público usado nos links que o site manda (Discord); sem ele, o domínio de produção mais curto da Vercel | `https://level-pro-app.vercel.app` |
 | `GMAIL_USUARIO`, `GMAIL_SENHA_APP` | Opcional: conta do Gmail que envia o e-mail de acesso liberado | Conta do Google → Segurança → Senhas de app |
 
 Sem as variáveis de IA, o sistema sobe normalmente e só o botão "Lançar com IA" responde que

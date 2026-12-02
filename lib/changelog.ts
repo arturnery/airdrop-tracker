@@ -62,6 +62,10 @@ export const changelog: Versao[] = [
         texto: "A IA dos avisos agora é só dos avisos: o Lançar com IA usa outras, e uma não interfere na outra.",
       },
       {
+        tipo: "melhoria",
+        texto: "O endereço do site agora é level-pro-app.vercel.app. O antigo continua funcionando e leva para o novo.",
+      },
+      {
         tipo: "correcao",
         texto:
           "Pedir ajuste ao Aviso com IA às vezes dava erro e mandava reescrever o pedido, quando o problema era a IA gratuita falhar no meio da resposta. Agora o sistema tenta de novo sozinho e, se a IA estiver mesmo fora, diz isso.",

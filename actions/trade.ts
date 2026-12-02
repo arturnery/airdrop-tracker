@@ -11,6 +11,7 @@ import { reservarUsoDaIA } from "@/db/queries/uso-ia";
 import { registrarTentativa } from "@/db/queries/saude-ia";
 import { getCurrentUserId } from "@/lib/auth";
 import { alvosDa } from "@/lib/alvos-ia";
+import { enderecoPublico } from "@/lib/endereco-publico";
 import { env } from "@/lib/env";
 import { interpretarSinal, montarMensagensSinal, type SugestaoSinal } from "@/lib/interpretar-sinal";
 import { precoDaSaida, type Sinal } from "@/lib/sinais";
@@ -125,12 +126,11 @@ export async function reenviarSinalDiscord(id: string): Promise<ResultadoAcao> {
 async function avisarNoDiscord(sinal: Sinal): Promise<boolean> {
   const webhook = env.DISCORD_WEBHOOK_SINAIS;
   if (!webhook) return false;
-  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   try {
     const resposta = await fetch(`${webhook}?wait=true`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(montarMensagemDiscord(sinal, host ? `https://${host}` : null)),
+      body: JSON.stringify(montarMensagemDiscord(sinal, enderecoPublico())),
       signal: AbortSignal.timeout(8_000),
     });
     if (!resposta.ok) {
