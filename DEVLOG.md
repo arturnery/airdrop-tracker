@@ -4018,3 +4018,16 @@ remetente e texto do e-mail de aprovação, nome do bot de avisos no Discord). F
 comunidade: o perfil @LevelCripto, o site levelcripto.com.br, o calendário de lives e o convite
 "comunidade Level Cripto Pro" nos posts do X, porque são da marca do cliente, não da ferramenta.
 As entradas antigas do changelog também ficaram como estavam: são histórico.
+
+## Marco 74: Resposta vazia da IA não é culpa do pedido
+
+O primeiro ajuste de aviso feito em produção deu erro. O log das duas IAs gratuitas dizia
+`formato inesperado: null`, e as mesmas chamadas, refeitas daqui, funcionaram. A pista estava no
+corpo cru: o OpenRouter responde 200 de imediato e manda espaços em branco enquanto o modelo pensa.
+Se o provedor cai no meio, o corpo acaba só com esses espaços, e `resposta.json()` falha.
+
+O código tratava essa falha como "o modelo respondeu fora do formato", que é definitiva: não havia
+segunda rodada, e a tela pedia para escrever o pedido de outro jeito. Agora corpo vazio, cortado ou
+que não é JSON é falha passageira: os modelos ganham a segunda rodada e, se ela também falhar, a
+mensagem é a de IA sobrecarregada. O log passou a mostrar o começo do corpo, para a próxima falha
+dizer o que chegou. Dois testes novos simulam o corpo só com espaços; com o código antigo, falham.

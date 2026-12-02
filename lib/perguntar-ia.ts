@@ -214,7 +214,24 @@ async function perguntarAoModelo<T>(
     throw new FalhaDaIA(tipo, `status ${resposta.status}: ${corpo}`);
   }
 
-  const dados: unknown = await resposta.json().catch(() => null);
+  /*
+   * Corpo vazio ou cortado não é erro de formato do modelo: o OpenRouter
+   * responde 200 na hora e manda espaços enquanto espera o modelo, então uma
+   * queda do provedor (ou o fim do prazo) no meio do caminho deixa um corpo
+   * que não é JSON. Antes isso contava como "resposta", não ganhava segunda
+   * rodada e a tela pedia para reescrever o pedido, que não tinha culpa.
+   */
+  const bruto = await resposta.text().catch(() => null);
+  let dados: unknown;
+  try {
+    dados = bruto === null ? null : JSON.parse(bruto);
+  } catch {
+    dados = null;
+  }
+  if (dados === null) {
+    const motivo = sinal.aborted ? "sem resposta no prazo" : `corpo vazio ou cortado: ${JSON.stringify((bruto ?? "").trim().slice(0, 200))}`;
+    throw new FalhaDaIA("passageira", motivo);
+  }
   const envelope = z
     .object({
       choices: z

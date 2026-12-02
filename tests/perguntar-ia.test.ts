@@ -21,7 +21,8 @@ type Comportamento =
   | { tipo: "responde"; conteudo: string; depoisDe?: number }
   | { tipo: "status"; status: number }
   | { tipo: "trava" }
-  | { tipo: "rede" };
+  | { tipo: "rede" }
+  | { tipo: "corpo"; corpo: string };
 
 /**
  * `fetch` falso: cada modelo se comporta como mandado, e a lista de chamadas
@@ -54,6 +55,7 @@ function simular(porModelo: Record<string, Comportamento | Comportamento[]>) {
     if (c.tipo === "status") {
       return new Response(JSON.stringify({ error: { code: c.status } }), { status: c.status });
     }
+    if (c.tipo === "corpo") return new Response(c.corpo);
     await esperar(c.depoisDe ?? 0);
     return new Response(JSON.stringify({ choices: [{ message: { content: c.conteudo } }] }));
   }) as unknown as typeof fetch;
@@ -104,6 +106,27 @@ describe("perguntar", () => {
     });
     const r = await base(buscar, ["a", "b"]);
     expect(r.ok).toBe(true);
+  });
+
+  /*
+   * O caso de produção (dezembro): 200 com só os espaços que o OpenRouter
+   * manda enquanto espera o modelo, e nada depois. Tem de ganhar a segunda
+   * rodada, como qualquer falha passageira.
+   */
+  it("corpo vazio ou cortado é falha passageira: tenta de novo e vale a segunda", async () => {
+    const { buscar, chamadas } = simular({
+      a: [{ tipo: "corpo", corpo: "\n         \n" }, { tipo: "responde", conteudo: BOA }],
+      b: { tipo: "corpo", corpo: '\n   \n{"id":"gen-1","choi' },
+    });
+    const r = await base(buscar, ["a", "b"]);
+    expect(r.ok).toBe(true);
+    expect(chamadas.filter((m) => m === "a")).toHaveLength(2);
+  });
+
+  it("corpo vazio nas duas rodadas vira sobrecarga, não pedido mal escrito", async () => {
+    const { buscar } = simular({ a: { tipo: "corpo", corpo: "   " } });
+    const r = await base(buscar, ["a"]);
+    expect(r).toEqual({ ok: false, motivo: "sobrecarga" });
   });
 
   it("os dois sobrecarregados: uma segunda rodada, e se ela der certo, vale", async () => {
